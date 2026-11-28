@@ -8,10 +8,12 @@ const BASMALA = /^بِسۡمِ\s*ٱللَّهِ\s*ٱلرَّحۡمَـٰنِ\s*�
  * so it is removed wherever a single ayah is displayed.
  */
 export function ayahDisplayText(ayah: Pick<Ayah, 'text' | 'numberInSurah' | 'surahId'>): string {
-  if (ayah.numberInSurah === 1 && ayah.surahId !== 1 && ayah.surahId !== 9) {
-    return ayah.text.replace(BASMALA, '');
-  }
-  return ayah.text;
+  return startsWithBasmala(ayah) ? ayah.text.replace(BASMALA, '') : ayah.text;
+}
+
+/** Ayah 1 of every surah except Al-Fatiha (where it is the ayah itself) and At-Tawbah (none) */
+export function startsWithBasmala(ayah: Pick<Ayah, 'numberInSurah' | 'surahId'>): boolean {
+  return ayah.numberInSurah === 1 && ayah.surahId !== 1 && ayah.surahId !== 9;
 }
 
 /** Arabic-Indic digits, e.g. 12 → ١٢ */

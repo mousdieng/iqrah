@@ -13,7 +13,4 @@ public interface WordMeaningRepository extends JpaRepository<WordMeaning, Long> 
     List<WordMeaning> findByAyahIdOrderByWordIndex(Integer ayahId);
 
     List<WordMeaning> findByAyahIdIn(List<Integer> ayahIds);
-
-    @Query("SELECT wm FROM WordMeaning wm WHERE wm.ayah.surah.id = :surahId ORDER BY wm.ayahId, wm.wordIndex")
-    List<WordMeaning> findBySurahId(Integer surahId);
 }

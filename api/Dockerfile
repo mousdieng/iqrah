@@ -1,28 +1,32 @@
-# Build stage
+# ─── Build: compile the Spring Boot jar ───────────────────────────────────────
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
 
-# Copy pom.xml and download dependencies
+# Dependencies first, so they stay cached while only the code changes
 COPY pom.xml .
-RUN mvn dependency:go-offline
+RUN mvn -B -q dependency:go-offline
 
-# Copy source code and build
 COPY src ./src
-RUN mvn clean package -DskipTests
+RUN mvn -B -q package -DskipTests
 
-# Runtime stage
+# ─── Run: small JRE image ─────────────────────────────────────────────────────
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
-# Create a non-root user
-RUN addgroup -S spring && adduser -S spring -G spring
+# Non-root user; /data holds the mounted audio (read-only) and the remote-audio cache
+RUN addgroup -S spring && adduser -S spring -G spring \
+    && mkdir -p /data/audio /data/audio-cache && chown -R spring:spring /data
 USER spring:spring
 
-# Copy the built jar from build stage
 COPY --from=build /app/target/*.jar app.jar
 
-# Expose port
+ENV AUDIO_BASE_PATH=/data \
+    AUDIO_CACHE_DIR=/data/audio-cache \
+    JAVA_OPTS="-XX:MaxRAMPercentage=75"
+
 EXPOSE 8080
 
-# Run the application
-ENTRYPOINT ["java", "-jar", "app.jar"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+  CMD wget -q -O /dev/null http://localhost:8080/api/quran/surahs || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

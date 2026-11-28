@@ -180,7 +180,7 @@
           <header class="mushaf-head">
             <span class="mushaf-head-surah">{{ pageSurahNames }}</span>
             @if (pageJuz) {
-              <span class="mushaf-head-juz">الجزء {{ convertToArabicNumber(pageJuz) }}</span>
+              <span class="mushaf-head-juz">الجزء {{ arabicNumber(pageJuz) }}</span>
             }
           </header>
 
@@ -191,7 +191,7 @@
                   <span class="surah-banner-side">{{ block.surah?.revelationType === 'Meccan' ? 'مكية' : 'مدنية' }}</span>
                   <span class="surah-banner-name">{{ block.surah?.name }}</span>
                   <span class="surah-banner-side">
-                    آياتها {{ block.surah ? convertToArabicNumber(block.surah.numberOfAyahs) : '' }}
+                    آياتها {{ block.surah ? arabicNumber(block.surah.numberOfAyahs) : '' }}
                   </span>
                 </div>
                 @if (block.showBasmala) {
@@ -228,7 +228,7 @@
                     @if (ayah.sajda) {
                       <span class="sajda-mark" title="Prosternation">۩</span>
                     }
-                    <span class="ayah-end" [class.number-playing]="isAyahPlaying(ayah.id)">&#xFD3F;{{ convertToArabicNumber(ayah.numberInSurah) }}&#xFD3E;</span>
+                    <span class="ayah-end" [class.number-playing]="isAyahPlaying(ayah.id)">&#xFD3F;{{ arabicNumber(ayah.numberInSurah) }}&#xFD3E;</span>
                   </span>
                   {{ ' ' }}
                 }
@@ -236,7 +236,7 @@
             }
           </div>
 
-          <footer class="mushaf-foot">{{ convertToArabicNumber(currentPage) }}</footer>
+          <footer class="mushaf-foot">{{ arabicNumber(currentPage) }}</footer>
         </article>
       </div>
     } @else {
@@ -304,7 +304,7 @@
               } @else {
                 {{ ayah.text }}
               }
-              <span class="ayah-end">&#xFD3F;{{ convertToArabicNumber(ayah.numberInSurah) }}&#xFD3E;</span>
+              <span class="ayah-end">&#xFD3F;{{ arabicNumber(ayah.numberInSurah) }}&#xFD3E;</span>
             </p>
 
             @if (getTranslation(ayah.id); as data) {

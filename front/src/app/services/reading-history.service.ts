@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { dayKey } from '../shared/dates';
 
 export interface LastRead {
   surahId: number;
@@ -10,11 +11,6 @@ const KEY = 'iqrah_last_read';
 const LOG_KEY = 'iqrah_read_log';
 const LOG_DAYS = 400;
 
-/** Local calendar day, e.g. 2026-11-28 */
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
-}
 
 /** Remembers where the reader stopped, for "Reprendre la lecture" on the home page */
 @Injectable({ providedIn: 'root' })
@@ -35,7 +31,7 @@ export class ReadingHistoryService {
   }
 
   private logPage(page: number): void {
-    const key = today();
+    const key = dayKey();
     const log = this.pagesByDay();
     if (log[key]?.includes(page)) return;
     const next: Record<string, number[]> = { ...log, [key]: [...(log[key] ?? []), page] };

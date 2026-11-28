@@ -16,3 +16,10 @@ export function juzRange(juz: number): { from: number; to: number } {
   const to = juz < 30 ? JUZ_START_IDS[juz] - 1 : TOTAL_AYAHS;
   return { from, to };
 }
+
+/** Juz (1-30) that holds an ayah id */
+export function juzOf(ayahId: number): number {
+  let juz = 1;
+  while (juz < 30 && JUZ_START_IDS[juz] <= ayahId) juz++;
+  return juz;
+}

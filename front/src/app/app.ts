@@ -10,11 +10,8 @@ import { ThemeService } from './core/services/theme.service';
   styleUrl: './app.css'
 })
 export class App {
-  title = 'Iqrah - Mémorisation du Coran';
-
-  private themeService = inject(ThemeService);
-
   constructor() {
-    // Theme service automatically initializes and loads saved theme
+    // Creating the theme service applies the saved theme before the first page renders
+    inject(ThemeService);
   }
 }

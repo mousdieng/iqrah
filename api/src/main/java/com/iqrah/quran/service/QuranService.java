@@ -30,7 +30,6 @@ public class QuranService {
                 .map(surah -> {
                     Integer startPage = ayahRepository.findStartPageBySurahId(surahNumber);
                     Integer endPage = ayahRepository.findEndPageBySurahId(surahNumber);
-//                    List<Ayah> ayahs = ayahRepository.findBySurah_Id(surahNumber);
                     return Response.ok("Surah found", SurahDTO.fromSurahEntity(surah, startPage, endPage));
                 }).orElseGet(() -> Response.fail(404, "Surah not found"));
     }
@@ -91,26 +90,6 @@ public class QuranService {
         return Response.ok("Ayahs found", ayas);
     }
 
-    // Search Ayas
-//    public List<AyaDTO> searchAyahs(String query, String reciter, String translator, String language) {
-//        List<Aya> ayas = ayaRepository.findByArabicTextContainingIgnoreCase(query);
-//
-//        // Also search in translations
-//        List<Translation> translations = translationRepository.findByTextContainingIgnoreCase(query);
-//        List<Aya> ayasFromTranslations = translations.stream()
-//                .map(Translation::getAya)
-//                .distinct()
-//                .collect(Collectors.toList());
-//
-//        // Combine results and remove duplicates
-//        ayas.addAll(ayasFromTranslations);
-//        List<Aya> distinctAyas = ayas.stream().distinct().collect(Collectors.toList());
-//
-//        return distinctAyas.stream()
-//                .map(aya -> convertToDTO(aya, reciter, translator, language))
-//                .collect(Collectors.toList());
-//    }
-
     public Response<List<Ayah>> getPage(Integer pageNumber) {
         List<Ayah> page = ayahRepository.findAyahsByPage(pageNumber);
         return page.isEmpty()
@@ -124,64 +103,4 @@ public class QuranService {
                 ? Response.fail(404, "Page not found")
                 : Response.ok("Page found", page);
     }
-
-    // User Progress Management
-//    public UserProgressDTO markAsMemorized(Long ayaId, String userId, Boolean memorized) {
-//        Optional<UserProgress> existingProgress = userProgressRepository.findByAyaIdAndUserId(ayaId, userId);
-//        UserProgress progress;
-//
-//        if (existingProgress.isPresent()) {
-//            progress = existingProgress.get();
-//            progress.setMemorized(memorized);
-//            progress.setLastReviewed(LocalDateTime.now());
-//            progress.setReviewCount(progress.getReviewCount() + 1);
-//        } else {
-//            Optional<Aya> ayaOpt = ayaRepository.findById(ayaId);
-//            if (ayaOpt.isEmpty()) {
-//                throw new IllegalArgumentException("Aya not found");
-//            }
-//            progress = new UserProgress(ayaOpt.get(), userId, memorized);
-//        }
-//
-//        progress = userProgressRepository.save(progress);
-//        return convertProgressToDTO(progress);
-//    }
-
-    // Get user progress
-//    public List<UserProgressDTO> getUserProgress(String userId) {
-//        List<UserProgress> progressList = userProgressRepository.findByUserId(userId);
-//        return progressList.stream()
-//                .map(this::convertProgressToDTO)
-//                .collect(Collectors.toList());
-//    }
-//
-//    // Get memorized ayas for user
-//    public List<UserProgressDTO> getMemorizedAyas(String userId) {
-//        List<UserProgress> memorizedList = userProgressRepository.findByUserIdAndMemorized(userId, true);
-//        return memorizedList.stream()
-//                .map(this::convertProgressToDTO)
-//                .collect(Collectors.toList());
-//    }
-//
-//    // Favorite Management
-//    public void addToFavorites(Long ayaId, String userId) {
-//        if (!favoriteAyaRepository.existsByAyaIdAndUserId(ayaId, userId)) {
-//            Optional<Aya> ayaOpt = ayaRepository.findById(ayaId);
-//            if (ayaOpt.isPresent()) {
-//                FavoriteAya favorite = new FavoriteAya(ayaOpt.get(), userId);
-//                favoriteAyaRepository.save(favorite);
-//            }
-//        }
-//    }
-//
-//    public void removeFromFavorites(Long ayaId, String userId) {
-//        favoriteAyaRepository.deleteByAyaIdAndUserId(ayaId, userId);
-//    }
-//
-//    public List<AyaDTO> getFavoriteAyas(String userId) {
-//        List<FavoriteAya> favorites = favoriteAyaRepository.findByUserIdOrderByCreatedAtDesc(userId);
-//        return favorites.stream()
-//                .map(fav -> convertToDTO(fav.getAya(), null, null, null))
-//                .collect(Collectors.toList());
-//    }
 }

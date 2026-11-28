@@ -1,5 +1,6 @@
 import { Component, ElementRef, afterNextRender, computed, inject, viewChild } from '@angular/core';
-import { MemorizeService, dayKey } from '../../../services/memorize.service';
+import { MemorizeService } from '../../../services/memorize.service';
+import { dayKey } from '../../../shared/dates';
 import { ReadingHistoryService } from '../../../services/reading-history.service';
 
 interface Cell {

@@ -49,7 +49,6 @@ export class MemorizationComponent {
 
   readonly tab = signal<Tab>(this.tabFromUrl());
   readonly shown = signal(PAGE_SIZE);
-  readonly editingGoal = signal(false);
 
   /** Bookmarks and notes are not observable in StorageService: bump this to re-read them */
   private readonly localVersion = signal(0);

@@ -11,7 +11,7 @@ import { QuranService } from '../../services/quran.service';
 import { AudioService } from '../../services/audio.service';
 import { StorageService } from '../../services/storage.service';
 import {
-  QuizType, DifficultyLevel, Ayah, QuizSession, QuizResult,
+  QuizType, DifficultyLevel, Ayah, QuizSession,
   FillBlankQuestion, WritingQuestion, PlayerState
 } from '../../models';
 import { Subject, forkJoin, takeUntil } from 'rxjs';
@@ -463,6 +463,7 @@ export class QuizSessionComponent implements OnInit, OnDestroy {
   }
 
   completeQuiz(): void {
+    if (!this.isComplete && this.session) this.storageService.saveQuizResult(this.session);
     this.isComplete = true;
     this.stopTimer();
     this.audioService.stop();

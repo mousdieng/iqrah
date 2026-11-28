@@ -29,4 +29,3 @@ public class Surah {
     @JsonIgnore
     private List<Ayah> ayahs = new ArrayList<>();
 }
-

@@ -1,9 +1,0 @@
-.ayah-card {
-  cursor: pointer;
-  user-select: text;
-  transition: background-color var(--transition-normal), border-color var(--transition-normal);
-}
-
-.ayah-card:hover {
-  background-color: var(--color-surface-hover) !important;
-}

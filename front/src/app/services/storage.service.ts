@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { UserProgress, FavoriteAya } from '../models';
+import { BehaviorSubject } from 'rxjs';
+import { UserProgress, FavoriteAya, QuizSession } from '../models';
 
 /**
  * Service to handle local storage for user progress and favorites
@@ -14,6 +14,7 @@ export class StorageService {
   private readonly SETTINGS_KEY = 'quran_settings';
   private readonly BOOKMARKS_KEY = 'quran_bookmarks';
   private readonly NOTES_KEY = 'quran_notes';
+  private readonly QUIZ_HISTORY_KEY = 'iqrah_quiz_history';
 
   private progressSubject = new BehaviorSubject<UserProgress[]>(this.loadProgress());
   private favoritesSubject = new BehaviorSubject<FavoriteAya[]>(this.loadFavorites());
@@ -125,39 +126,6 @@ export class StorageService {
     }
   }
 
-  /**
-   * Mark ayah as memorized
-   */
-  markAsMemorized(ayahId: number, surahId: number): void {
-    const existing = this.getAyahProgress(ayahId);
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    this.updateProgress({
-      ayahId,
-      surahId,
-      memorized: true,
-      reviewCount: existing?.reviewCount || 0,
-      memorizedAt: existing?.memorizedAt ?? new Date().toISOString(),
-      intervalDays: 1,
-      nextReviewDate: tomorrow.toISOString()
-    });
-  }
-
-  /**
-   * Get memorized ayahs
-   */
-  getMemorizedAyahs(): UserProgress[] {
-    return this.progressSubject.value.filter(p => p.memorized);
-  }
-
-  /**
-   * Get ayahs due for review (based on spaced repetition)
-   */
-  getAyahsDueForReview(): UserProgress[] {
-    const now = Date.now();
-    return this.progressSubject.value.filter(p => this.dueDate(p).getTime() <= now);
-  }
-
   /** When a verse should be reviewed next: its scheduled date, or the older interval rule for older entries */
   dueDate(p: UserProgress): Date {
     if (p.nextReviewDate) return new Date(p.nextReviewDate);
@@ -250,30 +218,6 @@ export class StorageService {
     this.saveFavorites(favorites);
   }
 
-  /**
-   * Toggle favorite status
-   */
-  toggleFavorite(ayahId: number): void {
-    if (this.isFavorite(ayahId)) {
-      this.removeFavorite(ayahId);
-    } else {
-      this.addFavorite(ayahId);
-    }
-  }
-
-  /**
-   * Update favorite
-   */
-  updateFavorite(ayahId: number, updates: Partial<FavoriteAya>): void {
-    const favorites = this.favoritesSubject.value;
-    const index = favorites.findIndex(f => f.ayahId === ayahId);
-
-    if (index >= 0) {
-      favorites[index] = { ...favorites[index], ...updates };
-      this.saveFavorites(favorites);
-    }
-  }
-
   // ========== Settings Methods ==========
 
   /**
@@ -313,19 +257,6 @@ export class StorageService {
       console.error('Error loading settings:', error);
       return {};
     }
-  }
-
-  /**
-   * Clear all data
-   */
-  clearAll(): void {
-    localStorage.removeItem(this.PROGRESS_KEY);
-    localStorage.removeItem(this.FAVORITES_KEY);
-    localStorage.removeItem(this.SETTINGS_KEY);
-    localStorage.removeItem(this.BOOKMARKS_KEY);
-    localStorage.removeItem(this.NOTES_KEY);
-    this.progressSubject.next([]);
-    this.favoritesSubject.next([]);
   }
 
   // ========== Bookmarks Methods ==========
@@ -437,5 +368,28 @@ export class StorageService {
       ayahId: parseInt(ayahId),
       text
     }));
+  }
+
+  // ========== Quiz history ==========
+
+  /** Finished quizzes, most recent first */
+  getQuizHistory(): QuizSession[] {
+    try {
+      return JSON.parse(localStorage.getItem(this.QUIZ_HISTORY_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  /** Records a finished quiz (the last 50 are kept) */
+  saveQuizResult(session: QuizSession): void {
+    const total = session.totalQuestions || 0;
+    const entry: QuizSession = {
+      ...session,
+      id: Date.now(),
+      completedAt: new Date(),
+      scorePercentage: total ? Math.round((session.correctAnswers / total) * 100) : 0
+    };
+    localStorage.setItem(this.QUIZ_HISTORY_KEY, JSON.stringify([entry, ...this.getQuizHistory()].slice(0, 50)));
   }
 }

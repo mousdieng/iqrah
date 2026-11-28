@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, HostBinding, HostListener, inject } from '@angular/core';
 import { MemorizeService } from '../../services/memorize.service';
 import { SurahCatalogService } from '../../services/surah-catalog.service';
-import { ayahWords, firstLetterHint, isMark } from '../../shared/quran-text';
+import { arabicNumber, ayahDisplayText, ayahWords, firstLetterHint, isMark, startsWithBasmala } from '../../shared/quran-text';
 import { RevisionService } from '../../services/revision.service';
 import { ReviewRating } from '../../services/memorize.service';
 import { pageRange } from '../../shared/pages';
@@ -20,7 +20,7 @@ import { RepeatService } from '../../services/repeat.service';
 import { StorageService } from '../../services/storage.service';
 import { TranslationService } from '../../services/translation.service';
 import { ReadingHistoryService } from '../../services/reading-history.service';
-import { SurahDTO, Ayah, RepeatConfig, RepeatMode, RepeatStyle, PlayerState, AyahTranslation } from '../../models';
+import { SurahDTO, Ayah, PlayerState, AyahTranslation } from '../../models';
 import { AudioPlayerComponent } from "../../components/audio-player/audio-player.component";
 import { combineLatest, take, Subject, takeUntil } from 'rxjs';
 
@@ -99,7 +99,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
   surah: SurahDTO | null = null;
   surahId: number = 0;
   loading = true;
-  selectedAyahId: number | null = null;
 
   private savedPageFromUrl: number | null = null;
 
@@ -113,13 +112,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
 
   // Add to existing properties:
   selectedAyahsList: Ayah[] = [];   // ordered list passed to AudioPlayer
-
-  reciters: string[] = [];
-  selectedReciter: string = 'minshawi';
-  reciterOptions: { label: string; value: string }[] = [];
-  availableReciters = ['minshawi', 'maher_al_muaiqly']; // Only reciters with actual audio files
-
-  RepeatMode = RepeatMode;
 
   // Currently playing ayah tracking
   currentlyPlayingAyahId: number | null = null;
@@ -300,9 +292,7 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
         const surahAyahs = sorted.filter(a => a.surahId === this.surahId);
 
         // Ayah 1 of most surahs starts with the Basmala; it is shown on its own line instead
-        this.pageAyahs = sorted.map(a => this.startsWithBasmala(a)
-          ? { ...a, text: this.removeBismillah(a.text) }
-          : a);
+        this.pageAyahs = sorted.map(a => startsWithBasmala(a) ? { ...a, text: ayahDisplayText(a) } : a);
         this.currentAyahs = this.pageAyahs.filter(a => a.surahId === this.surahId);
         this.buildPageBlocks();
         this.loadQuarterMarks(request);
@@ -399,19 +389,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
     return this.currentPage === this.surah.startingPage;
   }
 
-  private removeBismillah(text: string): string {
-    // Bismillah arabe avec variantes Unicode possibles
-    const bismillahRegex =
-      /^بِسۡمِ\s*ٱللَّهِ\s*ٱلرَّحۡمَـٰنِ\s*ٱلرَّحِیمِ\s*/u;
-
-    return text.replace(bismillahRegex, '');
-  }
-
-  /** Ayah 1 of every surah except Al-Fatiha (where it is the ayah itself) and At-Tawbah (none) */
-  private startsWithBasmala(ayah: Ayah): boolean {
-    return ayah.numberInSurah === 1 && ayah.surahId !== 1 && ayah.surahId !== 9;
-  }
-
   // ─── Text size ─────────────────────────────────────────────────────────────
 
   private static loadTextScale(): number {
@@ -474,7 +451,7 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
           surahId: ayah.surahId,
           surah: this.surahIndex.get(ayah.surahId),
           startsSurah,
-          showBasmala: startsSurah && this.startsWithBasmala(ayah),
+          showBasmala: startsSurah && startsWithBasmala(ayah),
           ayahs: []
         };
         blocks.push(block);
@@ -545,10 +522,7 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
     return part ? `${hizb} ${part}` : `${hizb}`;
   }
 
-  convertToArabicNumber(num: number): string {
-    const arabicNumbers = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    return num.toString().split('').map(digit => arabicNumbers[parseInt(digit)]).join('');
-  }
+  readonly arabicNumber = arabicNumber;
 
   // Update toggleAyahSelection to also maintain the ordered list:
   toggleAyahSelection(ayahId: number): void {
@@ -566,10 +540,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
 
   isAyahSelected(ayahId: number): boolean {
     return this.selectedAyahs.has(ayahId);
-  }
-
-  onToggleFavorite(ayahId: number): void {
-    this.storageService.toggleFavorite(ayahId);
   }
 
   /** Uses the ayah itself (the surah endpoint does not return its ayahs, so they can't be looked up there) */
@@ -626,10 +596,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
         ? { text: firstLetterHint(word), hidden: false, hint: true }
         : { text: word, hidden: true, hint: false };
     });
-  }
-
-  isAyahRevealed(ayahId: number): boolean {
-    return (this.revealedWords.get(ayahId) ?? 0) === Infinity;
   }
 
   /** Tap: one more word; once the whole verse is shown, hides it again */
@@ -759,19 +725,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  get memorizedPercentage(): number {
-    if (!this.surah) return 0;
-    return (this.memorizedCount / this.surah.numberOfAyahs) * 100;
-  }
-
-  get memorizedCount(): number {
-    if (!this.currentAyahs.length) return 0;
-
-    return this.currentAyahs.filter(ayah =>
-      this.isAyahMemorized(ayah.id)
-    ).length;
-  }
-
   jumpToPage(event: Event): void {
     const input = event.target as HTMLInputElement;
     const page = +input.value;
@@ -883,10 +836,6 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
         command: () => this.onToggleMemorized(ayah)
       }
     ];
-  }
-
-  repeatSingleAyah(ayah: Ayah): void {
-    this.audioPlayer?.playVerse(ayah);
   }
 
   // ─── Bookmarks ─────────────────────────────────────────────────────────────

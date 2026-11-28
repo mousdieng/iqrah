@@ -3,7 +3,9 @@ import { Component, signal } from '@angular/core';
 /** Everything the app keeps in this browser that belongs to the user */
 const BACKUP_KEYS = [
   'quran_user_progress', 'quran_favorites', 'quran_bookmarks', 'quran_notes', 'quran_settings',
-  'iqrah_memo_log', 'iqrah_memo_goal', 'iqrah_memo_focus', 'iqrah_read_log', 'iqrah_last_read',
+  'iqrah_memo_log', 'iqrah_memo_goal', 'iqrah_memo_goal_v2', 'iqrah_memo_focus', 'iqrah_memo_plan',
+  'iqrah_revision_settings', 'iqrah_page_reviews', 'iqrah_manzil_cursor', 'iqrah_revision_day', 'iqrah_onboarded',
+  'iqrah_quiz_history', 'iqrah_read_log', 'iqrah_last_read',
   'iqrah_audio_settings', 'iqrah_repeat_settings', 'iqrah_text_scale', 'iqrah_memo_reader', 'surahViewMode'
 ];
 const FORMAT = 'iqrah-backup';

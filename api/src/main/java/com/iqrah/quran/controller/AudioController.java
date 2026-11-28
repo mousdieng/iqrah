@@ -29,6 +29,5 @@ public class AudioController {
             @PathVariable int ayaNumber) {
 
         return audioService.serveTafsirAudioByPath(tafsir, surahNumber, ayaNumber);
-
     }
 }

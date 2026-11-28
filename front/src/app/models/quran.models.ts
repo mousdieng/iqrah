@@ -83,13 +83,6 @@ export interface TafsirInfo {
   references?: string[];
 }
 
-export interface TranslationSettings {
-  primaryLanguage: 'en' | 'fr' | 'de';
-  showTranslation: boolean;
-  showWordMeanings: boolean;
-  showTafsir: boolean;
-}
-
 export interface UserProgress {
   id: number;
   surahId: number;
@@ -117,20 +110,6 @@ export interface FavoriteAya {
   tags?: string[];
   notes?: string;
   createdAt: Date;
-}
-
-// Audio related interfaces
-export interface AudioReciter {
-  identifier: string;
-  name: string;
-  style: string;
-}
-
-export interface AudioMetadata {
-  reciter: string;
-  surahNumber: number;
-  ayahNumber: number;
-  url: string;
 }
 
 // Repeat functionality
@@ -192,28 +171,6 @@ export interface PlayerState {
   currentIndex: number;
 }
 
-// Navigation
-export interface NavigationState {
-  currentSurah?: number;
-  currentPage?: number;
-  currentJuz?: number;
-  viewMode: 'surah' | 'page' | 'juz';
-}
-
-// Search
-export interface SearchResult {
-  ayah: Ayah;
-  highlightedText: string;
-  relevance: number;
-}
-
-export interface SearchFilters {
-  surah?: number;
-  juz?: number;
-  page?: number;
-  searchText?: string;
-}
-
 // Quiz related interfaces
 export enum QuizType {
   FILL_BLANK = 'FILL_BLANK',
@@ -242,30 +199,6 @@ export interface QuizSession {
   difficultyLevel: DifficultyLevel;
 }
 
-export interface QuizResult {
-  id?: number;
-  sessionId: number;
-  ayahId: number;
-  quizType: QuizType;
-  isCorrect: boolean;
-  userAnswer?: string;
-  correctAnswer?: string;
-  timeTakenSeconds?: number;
-  hintsUsed: number;
-  answeredAt?: Date;
-}
-
-export interface QuizQuestion {
-  ayah: Ayah;
-  type: QuizType;
-  textWithBlanks?: string;
-  blanks?: { index: number; word: string }[];
-  scrambledAyahs?: { id: number; text: string; position: number }[];
-  firstWord?: string;
-  firstLetters?: string;
-  wordCount?: number;
-}
-
 export interface FillBlankQuestion {
   ayahId: number;
   surahId: number;
@@ -277,15 +210,6 @@ export interface FillBlankQuestion {
   totalWords: number;
 }
 
-export interface SequenceQuestion {
-  startAyahId: number;
-  count: number;
-  surahId: number;
-  surahName: string;
-  scrambledAyahs: { id: number; text: string; position: number }[];
-  correctOrder: { id: number; text: string; position: number }[];
-}
-
 export interface WritingQuestion {
   ayahId: number;
   surahId: number;
@@ -295,50 +219,4 @@ export interface WritingQuestion {
   wordCount: number;
   firstWord: string;
   firstLetters: string;
-}
-
-// Dashboard statistics
-export interface DashboardStats {
-  totalAyahs: number;
-  memorized: number;
-  memorizedPercentage: number;
-  dueForReview: number;
-  totalQuizzes: number;
-  averageQuizScore: number;
-  currentStreak: number;
-  longestStreak: number;
-  todayReviewed: number;
-  todayMemorized: number;
-  todayQuizzes: number;
-  todayStudyMinutes: number;
-}
-
-export interface WeeklySummary {
-  weeklyReviewed: number;
-  weeklyMemorized: number;
-  weeklyQuizzes: number;
-  weeklyAccuracy: number;
-}
-
-export interface DailyStatistics {
-  id?: number;
-  statDate: string;
-  ayahsReviewed: number;
-  ayahsMemorized: number;
-  quizzesCompleted: number;
-  quizAccuracy?: number;
-  studyTimeMinutes: number;
-  currentStreak: number;
-  longestStreak: number;
-}
-
-export interface StreakInfo {
-  currentStreak: number;
-  longestStreak: number;
-  activityDays: {
-    date: string;
-    hasActivity: boolean;
-    ayahsReviewed: number;
-    quizzesCompleted: number;
-  }[];
 }

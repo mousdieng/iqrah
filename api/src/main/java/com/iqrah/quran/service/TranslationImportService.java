@@ -9,6 +9,7 @@ import com.iqrah.quran.repository.AyahTranslationRepository;
 import com.iqrah.quran.repository.TafsirRepository;
 import com.iqrah.quran.repository.WordMeaningRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.StringJoiner;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TranslationImportService {
@@ -49,7 +51,7 @@ public class TranslationImportService {
         }
 
         if (imported.isEmpty()) {
-            System.out.println("Translations up to date. Skipping...");
+            log.info("Translations up to date, skipping");
             return;
         }
 
@@ -57,9 +59,8 @@ public class TranslationImportService {
         wordMeaningRepository.saveAll(wordMeaningBatch);
         tafsirRepository.saveAll(tafsirBatch);
 
-        System.out.println("Translation import finished (surahs " + imported + "). Translations: " + translationRepository.count() +
-                ", Word meanings: " + wordMeaningRepository.count() +
-                ", Tafsirs: " + tafsirRepository.count());
+        log.info("Translations imported for surahs {}: {} translations, {} word meanings, {} tafsirs",
+                imported, translationRepository.count(), wordMeaningRepository.count(), tafsirRepository.count());
     }
 
     private JsonNode readJson(String path) throws Exception {

@@ -4,27 +4,26 @@ import com.iqrah.quran.dto.AudioType;
 import com.iqrah.quran.config.RemoteAudioProperties;
 import com.iqrah.quran.dto.ReciterDTO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.TreeSet;
+import java.util.Set;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AudioService {
@@ -34,9 +33,6 @@ public class AudioService {
 
     @Value("${audio.base-path:#{null}}")
     private String externalAudioPath;
-
-    private static final String RECITER_CLASSPATH = "classpath:audio/reciter/*";
-    private static final String TAFSIR_CLASSPATH  = "classpath:audio/tafsir/*";
 
     public ResponseEntity<Resource> serveAudioByPath(
             AudioType type,
@@ -54,7 +50,7 @@ public class AudioService {
             }
 
             if (resource == null || !resource.exists()) {
-                System.err.println("Audio file not found: " + relativePath);
+                log.debug("Audio file not found: {}", relativePath);
                 return ResponseEntity.notFound().build();
             }
 
@@ -69,9 +65,8 @@ public class AudioService {
                     .contentType(MediaType.parseMediaType("audio/mpeg"))
                     .contentLength(resource.contentLength())
                     .body(resource);
-
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Could not serve audio {} {}/{}", sourceName, surahNumber, ayaNumber, e);
             return ResponseEntity.internalServerError().build();
         }
     }
@@ -85,27 +80,22 @@ public class AudioService {
         };
     }
 
+    /**
+     * Folders that may contain "audio/": the configured one (Docker volume) first,
+     * then src/main/resources when the API runs from the project (development).
+     */
+    private List<Path> audioRoots() {
+        List<Path> roots = new ArrayList<>();
+        if (externalAudioPath != null && !externalAudioPath.isBlank()) roots.add(Paths.get(externalAudioPath));
+        roots.add(Paths.get("src/main/resources"));
+        return roots;
+    }
+
     private Resource resolveAudioResource(String relativePath) {
-        // 1. Try external path if configured
-        if (externalAudioPath != null && !externalAudioPath.isBlank()) {
-            Path externalFile = Paths.get(externalAudioPath, relativePath);
-            if (Files.exists(externalFile)) {
-                return new FileSystemResource(externalFile);
-            }
+        for (Path root : audioRoots()) {
+            Path file = root.resolve(relativePath);
+            if (Files.isRegularFile(file)) return new FileSystemResource(file);
         }
-
-        // 2. Try classpath resource (works in JAR and IDE)
-        Resource classpathResource = new ClassPathResource(relativePath);
-        if (classpathResource.exists()) {
-            return classpathResource;
-        }
-
-        // 3. Fallback: try relative to working directory (for development)
-        Path workingDirPath = Paths.get("src/main/resources", relativePath);
-        if (Files.exists(workingDirPath)) {
-            return new FileSystemResource(workingDirPath);
-        }
-
         return null;
     }
 
@@ -125,7 +115,7 @@ public class AudioService {
     /** Every reciter with its display name and where its audio comes from */
     public List<ReciterDTO> getReciterDetails() {
         List<ReciterDTO> reciters = new ArrayList<>();
-        List<String> local = listFolderNamesFromClasspath(RECITER_CLASSPATH);
+        List<String> local = listAudioFolders("reciter");
         for (String id : local) {
             reciters.add(new ReciterDTO(id, remoteAudioProperties.getLocalNames().getOrDefault(id, id), "local"));
         }
@@ -140,25 +130,21 @@ public class AudioService {
     }
 
     public List<String> getAllTranslator() {
-        return listFolderNamesFromClasspath(TAFSIR_CLASSPATH);
+        return listAudioFolders("tafsir");
     }
 
-    private List<String> listFolderNamesFromClasspath(String pattern) {
-        try {
-            PathMatchingResourcePatternResolver resolver =
-                    new PathMatchingResourcePatternResolver();
-
-            Resource[] resources = resolver.getResources(pattern);
-
-            return Arrays.stream(resources)
-                    .map(Resource::getFilename)   // ✅ correct
-                    .filter(name -> name != null && !name.isBlank())
-                    .distinct()
-                    .sorted()
-                    .toList();
-
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to scan folders: " + pattern, e);
+    /** Folder names under audio/<kind>/ (one per reciter or tafsir) in the audio folders */
+    private List<String> listAudioFolders(String kind) {
+        Set<String> names = new TreeSet<>();
+        for (Path root : audioRoots()) {
+            Path dir = root.resolve("audio").resolve(kind);
+            if (!Files.isDirectory(dir)) continue;
+            try (Stream<Path> children = Files.list(dir)) {
+                children.filter(Files::isDirectory).forEach(child -> names.add(child.getFileName().toString()));
+            } catch (IOException e) {
+                log.warn("Could not list {}", dir, e);
+            }
         }
+        return new ArrayList<>(names);
     }
 }

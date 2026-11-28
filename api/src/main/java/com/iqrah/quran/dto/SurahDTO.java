@@ -31,7 +31,6 @@ public class SurahDTO {
                 .englishNameTranslation(surah.getEnglishNameTranslation())
                 .numberOfAyahs(surah.getNumberOfAyahs())
                 .revelationType(surah.getRevelationType());
-
     }
 
     public static SurahDTO fromSurahEntity(Surah surah) {
@@ -65,4 +64,3 @@ public class SurahDTO {
                 .collect(Collectors.toList());
     }
 }
-

@@ -1,7 +1,8 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { MemorizeService, ReviewRating, dayKey } from './memorize.service';
+import { MemorizeService, ReviewRating } from './memorize.service';
+import { dayKey } from '../shared/dates';
 import { TOTAL_PAGES, pageOf, pageRange } from '../shared/pages';
-import { JUZ_START_IDS } from '../shared/juz';
+import { juzOf, juzRange } from '../shared/juz';
 
 /** How the daily revision is organised (user settings) */
 export interface RevisionSettings {
@@ -343,8 +344,7 @@ export class RevisionService {
   importJuz(juzList: number[], locate: (id: number) => number | null): number {
     const items: { ayahId: number; surahId: number }[] = [];
     for (const juz of juzList) {
-      const from = JUZ_START_IDS[juz - 1];
-      const to = juz < 30 ? JUZ_START_IDS[juz] - 1 : 6236;
+      const { from, to } = juzRange(juz);
       for (let id = from; id <= to; id++) {
         const surahId = locate(id);
         if (surahId) items.push({ ayahId: id, surahId });
@@ -360,13 +360,7 @@ export class RevisionService {
     if (!pages.length) return '';
     const sorted = [...pages].sort((a, b) => a - b);
     const contiguous = sorted.every((p, i) => i === 0 || p === sorted[i - 1] + 1);
-    const juzOf = (page: number) => {
-      const id = pageRange(page).from;
-      let j = 0;
-      while (j < 29 && JUZ_START_IDS[j + 1] <= id) j++;
-      return j + 1;
-    };
-    const j1 = juzOf(sorted[0]), j2 = juzOf(sorted[sorted.length - 1]);
+    const j1 = juzOf(pageRange(sorted[0]).from), j2 = juzOf(pageRange(sorted[sorted.length - 1]).from);
     const juz = j1 === j2 ? `Juz ${j1}` : `Juz ${j1}–${j2}`;
     const range = contiguous
       ? (sorted.length === 1 ? `p. ${sorted[0]}` : `p. ${sorted[0]}–${sorted[sorted.length - 1]}`)

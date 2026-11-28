@@ -16,12 +16,6 @@ interface RepeatSettings {
 }
 
 const REPEAT_SETTINGS_KEY = 'iqrah_repeat_settings';
-const RECITER_NAMES: Record<string, string> = {
-  husary: 'Mahmoud Khalil Al-Husary',
-  maher_al_muaiqly: 'Maher Al-Muaiqly',
-  minshawi: 'Mohamed Siddiq El-Minshawi',
-  sudais: 'Abdurrahman As-Sudais'
-};
 
 /**
  * Bottom player of the reader: continuous listening, seek, speed, volume,
@@ -52,7 +46,6 @@ export class AudioPlayerComponent implements OnDestroy {
   // ─── Live state ────────────────────────────────────────────────────────────
   readonly player = toSignal(this.audio.playerState$, { initialValue: this.audio.getState() });
   readonly session = toSignal(this.repeat.repeatState$, { initialValue: this.repeat.getState() });
-  readonly progress = toSignal(this.audio.audioProgress$, { initialValue: 0 });
 
   readonly isActive = computed(() => this.session().isActive);
   readonly isPlaying = computed(() => this.player().isPlaying);
@@ -187,7 +180,7 @@ export class AudioPlayerComponent implements OnDestroy {
     this.quran.getReciterDetails().subscribe(list => {
       this.reciters.set(list.map(r => ({
         value: r.id,
-        label: r.name && r.name !== r.id ? r.name : (RECITER_NAMES[r.id] ?? r.id),
+        label: r.name || r.id,
         remote: r.source === 'remote'
       })));
       // A remembered reciter that no longer exists falls back to the first available one
@@ -426,7 +419,7 @@ export class AudioPlayerComponent implements OnDestroy {
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
   reciterName(id: string): string {
-    return this.reciterNames()[id] ?? RECITER_NAMES[id] ?? id;
+    return this.reciterNames()[id] ?? id;
   }
 
   private baseConfig(): Omit<RepeatConfig, 'count' | 'repeatStyle'> {

@@ -3,7 +3,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { StorageService } from './storage.service';
 import { SurahCatalogService } from './surah-catalog.service';
 import { UserProgress } from '../models';
-import { JUZ_START_IDS, TOTAL_AYAHS, juzRange } from '../shared/juz';
+import { dayKey } from '../shared/dates';
+
+export { dayKey };
+import { TOTAL_AYAHS, juzOf, juzRange } from '../shared/juz';
 import { TOTAL_PAGES, pageOf, pageRange } from '../shared/pages';
 
 export type ReviewRating = 'hard' | 'good' | 'easy';
@@ -48,13 +51,6 @@ const DEFAULT_EASE = 2.5;
 /** Verses reviewed less than this many days apart still count as fragile */
 const FRAGILE_INTERVAL = 21;
 const MIN_EASE = 1.3;
-
-/** Local calendar day, e.g. 2026-11-28 */
-export function dayKey(date = new Date()): string {
-  const m = `${date.getMonth() + 1}`.padStart(2, '0');
-  const d = `${date.getDate()}`.padStart(2, '0');
-  return `${date.getFullYear()}-${m}-${d}`;
-}
 
 /**
  * Memorization: which verses are known, when to review them (spaced repetition),
@@ -283,7 +279,7 @@ export class MemorizeService {
     }
     // Juz: the juz that holds the first page to learn, and the following ones if the goal is more than one
     const firstAyah = pageRange(start).from;
-    let juz = JUZ_START_IDS.findIndex((id, i) => firstAyah >= id && (i === 29 || firstAyah < JUZ_START_IDS[i + 1])) + 1;
+    const juz = juzOf(firstAyah);
     const lastJuz = Math.min(30, juz + amount - 1);
     const pages = [];
     for (let p = pageOf(juzRange(juz).from); p <= pageOf(juzRange(lastJuz).to); p++) pages.push(p);

@@ -31,10 +31,6 @@ export class HomeComponent {
 
   readonly memorizedCount = computed(() => this.progress().filter(p => p.memorized).length);
   readonly memorizedPercent = computed(() => (this.memorizedCount() / TOTAL_AYAHS) * 100);
-  readonly dueCount = computed(() => {
-    this.progress();
-    return this.storage.getAyahsDueForReview().filter(p => p.memorized).length;
-  });
 
   /** Where to resume: last read surah, or Al-Fatiha for a first visit */
   readonly resume = computed(() => {

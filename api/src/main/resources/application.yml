@@ -15,7 +15,7 @@ spring:
       enabled: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/quran_db
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:quran_db}
     driver-class-name: org.postgresql.Driver
     username: ${DB_USERNAME:quran_user}
     password: ${DB_PASSWORD:quran_password}
@@ -27,7 +27,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: ${SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -41,10 +41,11 @@ spring:
     init:
       mode: never
 
-# Audio files configuration
-# Set base-path to an external directory if audio files are outside the project
+# Audio files: audio/reciter/<reciter>/<surah>_<ayah>.mp3
+# AUDIO_BASE_PATH points to the folder that contains "audio/" when the files are outside
+# the project (the Docker image mounts them at /data); empty = src/main/resources.
 audio:
-  # base-path: C:/path/to/audio/files
+  base-path: ${AUDIO_BASE_PATH:}
 
   # Extra reciters, fetched by the backend only when a verse is not stored locally,
   # then kept in cache-dir so each verse is downloaded once.
@@ -52,7 +53,7 @@ audio:
   remote:
     enabled: true
     base-url: https://everyayah.com/data
-    cache-dir: audio-cache
+    cache-dir: ${AUDIO_CACHE_DIR:audio-cache}
     timeout-seconds: 15
     local-names:
       minshawi: Mohamed Siddiq El-Minshawi
@@ -91,5 +92,5 @@ audio:
 
 logging:
   level:
-    com.iqrah.quran: DEBUG
-    org.springframework.web: DEBUG
+    com.iqrah.quran: ${LOG_LEVEL:INFO}
+    org.springframework.web: WARN

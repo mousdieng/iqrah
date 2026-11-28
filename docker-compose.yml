@@ -1,4 +1,11 @@
-version: '3.8'
+# Iqrah: PostgreSQL + Spring API + Angular app (nginx)
+#
+#   docker compose up -d --build      # everything, open http://localhost:8000
+#   docker compose up -d postgres     # only the database (local development)
+#
+# Settings come from .env (see .env.example).
+
+name: iqrah
 
 services:
   postgres:
@@ -6,53 +13,52 @@ services:
     container_name: iqrah-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: quran_db
-      POSTGRES_USER: quran_user
-      POSTGRES_PASSWORD: quran_password
+      POSTGRES_DB: ${DB_NAME:-quran_db}
+      POSTGRES_USER: ${DB_USERNAME:-quran_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-quran_password}
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks:
-      - iqrah-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U quran_user -d quran_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-quran_user} -d ${DB_NAME:-quran_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-#  api:
-#    build:
-#      context: ./api
-#      dockerfile: Dockerfile
-#    container_name: iqrah-api
-#    restart: unless-stopped
-#    ports:
-#      - "8080:8080"
-#    environment:
-#      SPRING_PROFILES_ACTIVE: prod
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: quran_db
-#      DB_USERNAME: quran_user
-#      DB_PASSWORD: quran_password
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#    networks:
-#      - iqrah-network
-#    healthcheck:
-#      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
-#      interval: 30s
-#      timeout: 10s
-#      retries: 3
-#      start_period: 40s
+  api:
+    build: ./api
+    image: iqrah-api
+    container_name: iqrah-api
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-quran_db}
+      DB_USERNAME: ${DB_USERNAME:-quran_user}
+      DB_PASSWORD: ${DB_PASSWORD:-quran_password}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # Local recitations (audio/reciter/<name>/<surah>_<ayah>.mp3), read-only
+      - ${AUDIO_DIR:-./api/src/main/resources/audio}:/data/audio:ro
+      # Verses downloaded for the online reciters
+      - audio_cache:/data/audio-cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build: ./front
+    image: iqrah-web
+    container_name: iqrah-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   postgres_data:
-    driver: local
-
-networks:
-  iqrah-network:
-    driver: bridge
+  audio_cache:

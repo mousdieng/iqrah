@@ -24,11 +24,9 @@ public interface AyahRepository extends JpaRepository<Ayah, Integer> {
 
     List<Ayah> findAyahsByPage(Integer page);
 
-
     @Query("select min(a.page) from Ayah a where a.surah.id = :surahId")
     Integer findStartPageBySurahId(Integer surahId);
 
     @Query("select max(a.page) from Ayah a where a.surah.id = :surahId")
     Integer findEndPageBySurahId(Integer surahId);
-
 }

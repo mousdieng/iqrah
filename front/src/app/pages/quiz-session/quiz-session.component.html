@@ -150,7 +150,7 @@
 
       <div class="correct-answer" *ngIf="!lastAnswerCorrect">
         <strong>Réponse correcte:</strong>
-        <p dir="rtl" class="correct-text">{{ currentQuestion?.text }}</p>
+        <p dir="rtl" class="correct-text">{{ currentQuestion.text }}</p>
       </div>
 
       <button pButton label="Question suivante" icon="pi pi-arrow-right" iconPos="right" (click)="nextQuestion()"></button>

@@ -57,13 +57,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- Audio (several GB) is read from disk at run time, never packaged -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>audio/**</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration>
-                    <excludeDevtools>false</excludeDevtools>
-                </configuration>
             </plugin>
         </plugins>
     </build>

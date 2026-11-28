@@ -1,11 +1,15 @@
+# Build outputs and IDE files
 target/
-.git/
-.gitignore
 .idea/
 .vscode/
 *.iml
 *.log
-*.md
-README.md
+
+# Audio is mounted at run time (several GB), never copied into the image
+src/main/resources/audio/
+audio-cache/
+
+# Local configuration and secrets
 .env
-.env.local
+.env.*
+src/main/resources/application-*.yml
