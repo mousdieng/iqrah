@@ -35,7 +35,7 @@ export interface ValidationResult {
   providedIn: 'root'
 })
 export class QuizApiService {
-  private apiUrl = 'http://localhost:8080/api/quiz';
+  private apiUrl = '/api/quiz';
 
   constructor(private http: HttpClient) {}
 

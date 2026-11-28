@@ -13,7 +13,7 @@ export interface ReciterInfo {
   providedIn: 'root'
 })
 export class QuranService {
-  private apiUrl = 'http://localhost:8080/api/quran';
+  private apiUrl = '/api/quran';
 
   constructor(private http: HttpClient) {}
 

@@ -18,7 +18,7 @@ export interface SurahProgressItem {
   providedIn: 'root'
 })
 export class StatisticsService {
-  private apiUrl = 'http://localhost:8080/api/statistics';
+  private apiUrl = '/api/statistics';
 
   constructor(private http: HttpClient) {}
 

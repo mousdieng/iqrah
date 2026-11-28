@@ -6,7 +6,7 @@ import { Ayah, PlayerState, RepeatMode } from '../models';
   providedIn: 'root'
 })
 export class AudioService {
-  private apiUrl = 'http://localhost:8080/api/audio';
+  private apiUrl = '/api/audio';
   private audio: HTMLAudioElement;
   private wakeLock: WakeLockSentinel | null = null;
 

@@ -12,7 +12,7 @@ export interface ProgressCounts {
   providedIn: 'root'
 })
 export class ProgressService {
-  private apiUrl = 'http://localhost:8080/api/progress';
+  private apiUrl = '/api/progress';
 
   constructor(private http: HttpClient) {}
 
