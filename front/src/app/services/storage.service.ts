@@ -86,12 +86,15 @@ export class StorageService {
   /** Several updates saved at once (one write, one notification) */
   updateMany(updates: (Partial<UserProgress> & { ayahId: number })[]): void {
     const currentProgress = this.progressSubject.value;
-    for (const progress of updates) this.applyUpdate(currentProgress, progress);
+    // Index by ayah once: thousands of updates (e.g. a whole Quran imported) stay fast
+    const index = new Map(currentProgress.map((p, i) => [p.ayahId, i]));
+    for (const progress of updates) this.applyUpdate(currentProgress, progress, index);
     this.saveProgress(currentProgress);
   }
 
-  private applyUpdate(currentProgress: UserProgress[], progress: Partial<UserProgress> & { ayahId: number }): void {
-    const existingIndex = currentProgress.findIndex(p => p.ayahId === progress.ayahId);
+  private applyUpdate(currentProgress: UserProgress[], progress: Partial<UserProgress> & { ayahId: number },
+                      index: Map<number, number>): void {
+    const existingIndex = index.get(progress.ayahId) ?? -1;
 
     if (existingIndex >= 0) {
       // Update existing
@@ -118,6 +121,7 @@ export class StorageService {
         lapses: progress.lapses
       };
       currentProgress.push(newProgress);
+      index.set(newProgress.ayahId, currentProgress.length - 1);
     }
   }
 

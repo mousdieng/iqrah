@@ -1,0 +1,171 @@
+<section class="card program" [class.compact]="compact" aria-labelledby="program-title">
+  @if (showSetup()) {
+    <!-- First visit: what is already memorized? -->
+    <header class="program-head">
+      <div>
+        <h2 id="program-title">Bienvenue : qu'avez-vous déjà mémorisé ?</h2>
+        <p class="program-sub">Votre programme quotidien de révision se construit à partir de ce que vous savez déjà.</p>
+      </div>
+    </header>
+    @if (compact) {
+      <a routerLink="/memorize" class="btn btn-primary">Configurer mon programme <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+    } @else if (!choosingJuz()) {
+      <div class="setup-options">
+        <button type="button" class="setup-option" (click)="importAll()">
+          <i class="pi pi-star-fill" aria-hidden="true"></i>
+          <strong>Tout le Coran</strong>
+          <span>Révision quotidienne de tout, juz après juz</span>
+        </button>
+        <button type="button" class="setup-option" (click)="choosingJuz.set(true)">
+          <i class="pi pi-th-large" aria-hidden="true"></i>
+          <strong>Certains juz</strong>
+          <span>Choisir les juz que vous connaissez</span>
+        </button>
+        <button type="button" class="setup-option" (click)="startFromScratch()">
+          <i class="pi pi-flag" aria-hidden="true"></i>
+          <strong>Je commence</strong>
+          <span>Apprendre page après page depuis Al-Fatiha</span>
+        </button>
+      </div>
+    } @else {
+      <div class="juz-pick" role="group" aria-label="Juz déjà mémorisés">
+        @for (j of juzList; track j) {
+          <button type="button" [class.on]="pickedJuz().has(j)" [attr.aria-pressed]="pickedJuz().has(j)" (click)="toggleJuz(j)">{{ j }}</button>
+        }
+      </div>
+      <div class="program-actions">
+        <button type="button" class="btn btn-primary" [disabled]="!pickedJuz().size" (click)="importPicked()">
+          Enregistrer {{ pickedJuz().size }} juz
+        </button>
+        <button type="button" class="btn btn-ghost" (click)="choosingJuz.set(false)">Retour</button>
+      </div>
+    }
+  } @else {
+    <header class="program-head">
+      <div>
+        <h2 id="program-title">Programme du jour</h2>
+        <p class="program-sub">
+          <span class="program-date">{{ today }}</span>
+          @if (revision.dayComplete()) {
+            · <strong class="ok">terminé, bravo !</strong>
+          } @else if (revision.minutesLeft() > 0) {
+            · environ {{ revision.minutesLeft() }} min
+          }
+        </p>
+      </div>
+      <div class="program-ring" [style.--p]="revision.percentDone()" [class.done]="revision.dayComplete()"
+           role="img" [attr.aria-label]="revision.percentDone() + ' % du programme fait'">
+        <span>{{ revision.percentDone() }}%</span>
+      </div>
+    </header>
+
+    @if (!revision.steps().length) {
+      <p class="program-empty">
+        Rien à réviser pour l'instant.
+        <a routerLink="/memorize">Choisissez votre objectif</a> pour commencer à apprendre.
+      </p>
+    } @else {
+      <ol class="steps">
+        @for (step of revision.steps(); track step.id; let i = $index) {
+          <li class="step" [class.done]="step.complete" [class.next]="revision.nextStep()?.id === step.id">
+            <span class="step-mark">
+              @if (step.complete) { <i class="pi pi-check" aria-hidden="true"></i> } @else { {{ i + 1 }} }
+            </span>
+            <span class="step-body">
+              <span class="step-title"><i [class]="stepIcon(step)" aria-hidden="true"></i> {{ step.title }}</span>
+              <span class="step-detail">{{ step.detail }}</span>
+              @if (!compact) {
+                <span class="step-hint">{{ stepHint(step) }}</span>
+              }
+              @if (step.total > 1 && step.id !== 'fragile') {
+                <span class="step-bar">
+                  <span class="progress"><span [style.width.%]="(step.done / step.total) * 100"></span></span>
+                  <span class="step-count">{{ step.done }} / {{ step.total }}{{ step.id === 'lesson' ? ' versets' : ' pages' }}</span>
+                </span>
+              }
+            </span>
+            @if (step.complete) {
+              <span class="step-done">Fait</span>
+            } @else {
+              <button type="button" class="btn btn-sm"
+                      [class.btn-primary]="revision.nextStep()?.id === step.id"
+                      [class.btn-secondary]="revision.nextStep()?.id !== step.id"
+                      (click)="start(step)">
+                {{ actionLabel(step) }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </button>
+            }
+          </li>
+        }
+      </ol>
+    }
+
+    @if (noLessonText(); as text) {
+      <div class="no-lesson">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span>{{ text }}</span>
+        @if (revision.noLessonReason() !== 'complete' && !compact) {
+          <button type="button" class="link-button" (click)="revision.lessonAnyway()">Faire une leçon quand même</button>
+        }
+      </div>
+    } @else if (!compact && revision.hasMemorized()) {
+      <div class="program-actions">
+        <button type="button" class="link-button" (click)="revision.setRevisionOnlyToday(true)">
+          <i class="pi pi-moon" aria-hidden="true"></i> Aujourd'hui, seulement de la révision
+        </button>
+      </div>
+    }
+
+    @if (!compact) {
+      <div class="program-foot">
+        <button type="button" class="link-button" (click)="settingsOpen.set(!settingsOpen())" [attr.aria-expanded]="settingsOpen()">
+          <i class="pi pi-sliders-h" aria-hidden="true"></i> Réglages de la révision
+        </button>
+        @if (revision.knownPages().length) {
+          <span class="cycle">Tout ce que vous savez revient tous les {{ revision.cycleDays() }} jours</span>
+        }
+      </div>
+
+      @if (settingsOpen()) {
+        <div class="settings">
+          <label>
+            <span>Révision ancienne par jour</span>
+            <select class="input input-sm" (change)="setManzil($event)">
+              @for (o of manzilOptions; track o.pages) {
+                <option [value]="o.pages" [selected]="o.pages === revision.settings().manzilPages">{{ o.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Pages « récentes » pendant</span>
+            <select class="input input-sm" (change)="setRecentDays($event)">
+              @for (d of [7, 14, 30]; track d) {
+                <option [value]="d" [selected]="d === revision.settings().recentDays">{{ d }} jours</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Révision récente par jour</span>
+            <select class="input input-sm" (change)="setRecentMax($event)">
+              @for (n of [3, 5, 10]; track n) {
+                <option [value]="n" [selected]="n === revision.settings().recentMax">{{ n }} pages max.</option>
+              }
+            </select>
+          </label>
+          <div class="rest-days">
+            <span>Jours sans nouvelle leçon</span>
+            <div class="days" role="group" aria-label="Jours sans nouvelle leçon">
+              @for (d of weekDays; track d.day) {
+                <button type="button" [class.on]="revision.settings().restDays.includes(d.day)"
+                        [attr.aria-pressed]="revision.settings().restDays.includes(d.day)" (click)="toggleRestDay(d.day)">{{ d.label }}</button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    } @else if (revision.nextStep(); as next) {
+      <div class="program-actions">
+        <a routerLink="/memorize" class="link-button">Voir le programme complet</a>
+      </div>
+    }
+  }
+</section>

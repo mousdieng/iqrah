@@ -32,10 +32,12 @@ interface Milestone {
             <span>À ce rythme, fin estimée</span>
             <strong>{{ finishAtPace() }}</strong>
           </li>
-          <li>
-            <span>Avec votre objectif ({{ memorize.goal() }} / jour)</span>
-            <strong>{{ finishAtGoal() }}</strong>
-          </li>
+          @if (memorize.versesPerDay() !== null) {
+            <li>
+              <span>Avec votre objectif ({{ goalLabel() }})</span>
+              <strong>{{ finishAtGoal() }}</strong>
+            </li>
+          }
         </ul>
         @if (nextMilestone(); as n) {
           <div class="next">
@@ -121,7 +123,14 @@ export class MilestonesComponent {
   });
 
   readonly finishAtPace = computed(() => this.finishDate(this.pace()) ?? 'apprenez quelques versets pour estimer');
-  readonly finishAtGoal = computed(() => this.finishDate(this.memorize.goal()) ?? '—');
+  readonly finishAtGoal = computed(() => this.finishDate(this.memorize.versesPerDay() ?? 0) ?? '—');
+
+  readonly goalLabel = computed(() => {
+    const n = this.memorize.goal();
+    return this.memorize.goalUnit() === 'pages'
+      ? `${n} page${n > 1 ? 's' : ''} / jour`
+      : `${n} verset${n > 1 ? 's' : ''} / jour`;
+  });
 
   readonly milestones = computed<Milestone[]>(() => {
     const known = this.memorize.memorizedIds();

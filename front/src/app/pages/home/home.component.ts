@@ -1,3 +1,4 @@
+import { TodayProgramComponent } from '../../components/today-program/today-program.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
@@ -15,7 +16,7 @@ const TOTAL_AYAHS = 6236;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe],
+  imports: [RouterLink, DecimalPipe, TodayProgramComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.css']
 })

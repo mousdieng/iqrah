@@ -1,0 +1,344 @@
+.program {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  border-color: color-mix(in srgb, var(--color-primary) 25%, var(--color-card-border));
+}
+
+.program-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.program-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.program-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.program-date {
+  text-transform: capitalize;
+}
+
+.ok {
+  color: var(--color-success);
+}
+
+.program-ring {
+  --p: 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-primary) calc(var(--p) * 1%), var(--color-surface-hover) 0);
+}
+
+.program-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0.35rem;
+  border-radius: 50%;
+  background: var(--color-card-bg);
+}
+
+.program-ring span {
+  position: relative;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.program-ring.done {
+  background: var(--color-success);
+}
+
+.program-empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+/* ─── Steps ───────────────────────────────────────────────────────────────── */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--color-card-border);
+}
+
+.step-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-card-border);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.step.next .step-mark {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.step.done .step-mark {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: #fff;
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.step-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.step-title .pi {
+  font-size: 0.85rem;
+  color: var(--color-primary);
+}
+
+.step.done .step-title {
+  color: var(--color-text-secondary);
+}
+
+.step-detail {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.step-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.step-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+  max-width: 22rem;
+}
+
+.step-bar .progress {
+  flex: 1;
+}
+
+.step.done .step-bar .progress span {
+  background: var(--color-success);
+}
+
+.step-count {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-done {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+/* ─── Notes, actions, settings ────────────────────────────────────────────── */
+
+.no-lesson {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-hover);
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.no-lesson .pi {
+  color: var(--color-info);
+}
+
+.program-actions,
+.program-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.program-foot {
+  justify-content: space-between;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-card-border);
+}
+
+.cycle {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-hover);
+}
+
+.settings label,
+.rest-days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.days,
+.juz-pick {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.days button,
+.juz-pick button {
+  min-width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.days button.on,
+.juz-pick button.on {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.juz-pick button {
+  min-width: 2.5rem;
+}
+
+/* ─── First-time setup ────────────────────────────────────────────────────── */
+
+.setup-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.setup-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding: 1rem;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.setup-option:hover {
+  border-color: var(--color-primary);
+}
+
+.setup-option .pi {
+  color: var(--color-accent);
+  font-size: 1.1rem;
+}
+
+.setup-option strong {
+  color: var(--color-text-primary);
+}
+
+.setup-option span {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+/* ─── Compact (home page) ─────────────────────────────────────────────────── */
+
+.program.compact .step {
+  padding: 0.6rem 0;
+}
+
+@media (max-width: 640px) {
+  .step {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+
+  .step > .btn,
+  .step > .step-done {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .settings,
+  .setup-options {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,11 +1,15 @@
+import { TodayProgramComponent } from '../../components/today-program/today-program.component';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { QuranService } from '../../services/quran.service';
 import { StorageService } from '../../services/storage.service';
 import { SurahCatalogService } from '../../services/surah-catalog.service';
-import { MemorizeService } from '../../services/memorize.service';
+import { GOAL_LIMITS, GoalUnit, MemorizeService, PlanPage } from '../../services/memorize.service';
 import { Ayah } from '../../models';
 import { ayahDisplayText, arabicNumber } from '../../shared/quran-text';
+import { pageRange } from '../../shared/pages';
+
+const PAGE_FIRST = (page: number) => pageRange(page).from;
 
 type Tab = 'due' | 'memorized' | 'surahs' | 'bookmarks' | 'notes';
 
@@ -23,7 +27,7 @@ const PAGE_SIZE = 30;
 @Component({
   selector: 'app-memorization',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, TodayProgramComponent],
   templateUrl: './memorization.component.html',
   styleUrls: ['./memorization.component.css']
 })
@@ -99,6 +103,38 @@ export class MemorizationComponent {
     return { surah: s, memorized, percent: Math.round((memorized / s.numberOfAyahs) * 100) };
   });
 
+  readonly units: { id: GoalUnit; label: string }[] = [
+    { id: 'verses', label: 'Versets' },
+    { id: 'pages', label: 'Pages' },
+    { id: 'juz', label: 'Juz' }
+  ];
+
+  readonly limits = computed(() => GOAL_LIMITS[this.memorize.goalUnit()]);
+
+  readonly goalUnitLabel = computed(() => {
+    const n = this.memorize.goal();
+    switch (this.memorize.goalUnit()) {
+      case 'verses': return n > 1 ? 'versets / jour' : 'verset / jour';
+      case 'pages': return n > 1 ? 'pages / jour' : 'page / jour';
+      case 'juz': return 'juz à la fois';
+    }
+  });
+
+  /** "Pages 3–4", "Page 12" or "Juz 1" */
+  readonly planTitle = computed(() => {
+    const plan = this.memorize.plan();
+    if (!plan) return '';
+    if (plan.juz) return plan.juz.from === plan.juz.to ? `Juz ${plan.juz.from}` : `Juz ${plan.juz.from} à ${plan.juz.to}`;
+    const first = plan.pages[0].page;
+    const last = plan.pages[plan.pages.length - 1].page;
+    return first === last ? `Page ${first}` : `Pages ${first}–${last}`;
+  });
+
+  /** Pages learned today, rounded to one decimal (sums of fractions are never exact) */
+  private readonly pagesTodayRounded = computed(() => Math.round(this.memorize.pagesLearnedToday() * 10) / 10);
+  readonly pagesToday = computed(() => this.pagesTodayRounded().toLocaleString('fr-FR'));
+  readonly pagesTodayPlural = computed(() => this.pagesTodayRounded() >= 2);
+
   readonly nextRows = computed(() => this.memorize.nextToLearn().map(n => this.row(n.ayahId)));
 
   /** Arabic text of the ayahs on screen, fetched as rows appear */
@@ -145,6 +181,35 @@ export class MemorizationComponent {
     const first = this.memorize.nextToLearn()[0];
     if (!first) return;
     this.router.navigate(['/surah', first.surahId], { queryParams: { ayah: first.ayahId, memo: 1, mode: 'mushaf' } });
+  }
+
+  /** "Al-Baqara 2:1–5" for the verses printed on a page */
+  pageLabel(p: PlanPage): string {
+    this.catalog.surahs();
+    const a = this.catalog.locate(p.from);
+    const b = this.catalog.locate(p.to);
+    if (!a || !b) return `Versets ${p.from}–${p.to}`;
+    if (a.surah.number === b.surah.number) {
+      return `${a.surah.englishName} ${a.surah.number}:${a.numberInSurah}–${b.numberInSurah}`;
+    }
+    return `${a.surah.englishName} ${a.surah.number}:${a.numberInSurah} – ${b.surah.englishName} ${b.surah.number}:${b.numberInSurah}`;
+  }
+
+  /** Opens the reader on this page with the text hidden, to learn it */
+  openPage(page: number): void {
+    const first = this.catalog.locate(PAGE_FIRST(page));
+    if (!first) return;
+    this.router.navigate(['/surah', first.surah.number], { queryParams: { page, memo: 1, mode: 'mushaf' } });
+  }
+
+  /** Marks every verse of the page as memorized */
+  markPage(p: PlanPage): void {
+    const items = [];
+    for (let id = p.from; id <= p.to; id++) {
+      const where = this.catalog.locate(id);
+      if (where) items.push({ ayahId: id, surahId: where.surah.number });
+    }
+    this.memorize.markMemorized(items);
   }
 
   markLearned(row: Row): void {

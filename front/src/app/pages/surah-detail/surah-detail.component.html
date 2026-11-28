@@ -68,6 +68,42 @@
       </div>
     </div>
 
+    @if (reviseMode) {
+      <div class="revision-bar" role="region" aria-label="Révision de la page">
+        @if (revisionFinished; as f) {
+          <div class="revision-head">
+            <span class="revision-kind"><i class="pi pi-check-circle" aria-hidden="true"></i> Révision terminée</span>
+          </div>
+          <p class="revision-text">
+            {{ f.pages }} page{{ f.pages > 1 ? 's' : '' }} révisée{{ f.pages > 1 ? 's' : '' }} :
+            {{ f.results.easy }} facile{{ f.results.easy > 1 ? 's' : '' }}, {{ f.results.good }} bien, {{ f.results.hard }} difficile{{ f.results.hard > 1 ? 's' : '' }}.
+          </p>
+          <div class="revision-actions">
+            <a routerLink="/memorize" class="btn btn-primary btn-sm"><i class="pi pi-arrow-left" aria-hidden="true"></i> Retour au programme</a>
+          </div>
+        } @else if (revision.session(); as s) {
+          <div class="revision-head">
+            <span class="revision-kind"><i class="pi pi-refresh" aria-hidden="true"></i> {{ revisionKindLabel }}</span>
+            <span class="revision-count">page {{ revisionPage }} · {{ s.index + 1 }} / {{ s.pages.length }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="leaveRevision()">Quitter</button>
+          </div>
+          <div class="progress revision-progress"><span [style.width.%]="(s.index / s.pages.length) * 100"></span></div>
+          @if (revisionPage === currentPage) {
+            <p class="revision-text">Récitez la page de mémoire. Touchez un verset pour révéler le mot suivant si vous bloquez, puis notez la page.</p>
+            <div class="revision-ratings">
+              <button type="button" class="rating hard" (click)="rateRevisionPage('hard')"><strong>Difficile</strong><span>à revoir demain</span></button>
+              <button type="button" class="rating good" (click)="rateRevisionPage('good')"><strong>Bien</strong><span>quelques hésitations</span></button>
+              <button type="button" class="rating easy" (click)="rateRevisionPage('easy')"><strong>Facile</strong><span>récitée sans faute</span></button>
+            </div>
+          } @else {
+            <div class="revision-actions">
+              <button type="button" class="btn btn-primary btn-sm" (click)="openRevisionPage(revisionPage!)">Revenir à la page {{ revisionPage }}</button>
+            </div>
+          }
+        }
+      </div>
+    }
+
     @if (memoMode) {
       <div class="memo-bar">
         <div class="memo-row">
@@ -163,7 +199,7 @@
                 }
               }
 
-              <p class="mushaf-text">
+              <p class="mushaf-text" [class.audio-focus]="isListeningOnPage">
                 @for (ayah of block.ayahs; track ayah.id) {
                   @if (isQuarterStart(ayah.id)) {
                     <span class="hizb-mark" [title]="'Hizb ' + hizbLabel(ayah.hizbQuarter)">۞</span>

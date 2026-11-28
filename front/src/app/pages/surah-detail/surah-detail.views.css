@@ -304,25 +304,40 @@
 }
 
 /* ─── Verse being recited ─────────────────────────────────────────────────
-   A soft band that follows the verse line by line (box-decoration-break keeps
-   each wrapped line rounded and padded), a stronger tint while the sound plays,
-   a lighter one when paused. */
+   A highlighter band through the middle of the letters (not the whole, very
+   tall line box), following the verse line by line. --hl is the strength of
+   the tint: registered so it can fade in and out smoothly. While the audio
+   plays, the other verses of the page step back. */
+@property --hl {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 .mushaf-text .ayah-wrapper {
-  border-radius: 0.4em;
+  --hl: 0%;
+  --hl-color: color-mix(in srgb, var(--color-accent) var(--hl), transparent);
+  background-image: linear-gradient(transparent 26%, var(--hl-color) 26%, var(--hl-color) 84%, transparent 84%);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
+  padding: 0 0.06em;
+  transition: --hl 0.35s ease, opacity 0.35s ease, color 0.35s ease;
 }
 
+/* Current verse, paused */
 .mushaf-text .ayah-wrapper.playing {
-  background-color: var(--color-accent-alpha);
-  box-shadow: 0 0 0 0.12em var(--color-accent-alpha);
+  --hl: 16%;
 }
 
+/* Current verse, sound playing */
 .mushaf-text .ayah-wrapper.playing-active {
-  background-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
-  box-shadow: 0 0 0 0.12em color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --hl: 30%;
   color: var(--color-text-primary);
+}
+
+/* The rest of the page fades while listening, so the eye stays on the recited verse */
+.mushaf-text.audio-focus .ayah-wrapper:not(.playing) {
+  opacity: 0.45;
 }
 
 .ayah-end.number-playing {
@@ -402,7 +417,19 @@
 .study-card.playing {
   border-color: var(--color-accent);
   box-shadow: inset 4px 0 0 var(--color-accent), 0 0 0 3px var(--color-accent-alpha);
-  background: linear-gradient(var(--color-accent-alpha), var(--color-accent-alpha)), var(--color-card-bg, var(--color-surface));
+}
+
+/* The verse itself carries the highlight, not the whole card (translations stay easy to read) */
+.study-card .study-arabic {
+  /* Room for the tint around the text without moving it */
+  padding-inline: 0.75rem;
+  margin-inline: -0.75rem;
+  border-radius: var(--radius-md);
+  transition: background-color 0.35s ease;
+}
+
+.study-card.playing .study-arabic {
+  background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
 .study-card.selected {
@@ -875,4 +902,84 @@
   .memo-toggle-label { display: none; }
   .memo-toggle { padding: 0 0.6rem; height: 2.1rem; }
   .memo-bar { padding: 0.6rem 0.75rem; }
+}
+
+/* ─── Page revision bar (daily program) ──────────────────────────────────── */
+
+.revision-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-alpha);
+}
+
+.revision-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.revision-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.revision-kind .pi {
+  color: var(--color-accent);
+}
+
+.revision-count {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.revision-head .btn {
+  margin-left: auto;
+}
+
+.revision-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.revision-ratings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.revision-ratings .rating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.6rem 0.4rem;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.revision-ratings .rating strong { font-size: 0.9rem; }
+.revision-ratings .rating span { font-size: 0.72rem; color: var(--color-text-muted); }
+.revision-ratings .rating.hard strong { color: var(--color-error); }
+.revision-ratings .rating.good strong { color: var(--color-primary); }
+.revision-ratings .rating.easy strong { color: var(--color-success); }
+.revision-ratings .rating.hard:hover { border-color: var(--color-error); }
+.revision-ratings .rating.good:hover { border-color: var(--color-primary); }
+.revision-ratings .rating.easy:hover { border-color: var(--color-success); }
+
+.revision-actions {
+  display: flex;
+  gap: 0.5rem;
 }

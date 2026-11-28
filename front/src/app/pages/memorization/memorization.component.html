@@ -4,34 +4,73 @@
     <p class="page-subtitle">Apprenez un peu chaque jour, révisez au bon moment et suivez vos progrès.</p>
   </header>
 
-  <!-- Today: goal, streak, reviews -->
+  <!-- Today's program: revision first, then the new lesson -->
+  <app-today-program />
+
+  <!-- Learning goal, streak, reviews -->
   <section class="today">
     <div class="card goal-card">
-      <div class="goal-ring" [style.--goal]="goalPercent()" [class.reached]="goalReached()"
-           role="img" [attr.aria-label]="memorize.today().learned + ' sur ' + memorize.goal() + ' nouveaux versets aujourd\'hui'">
-        <span class="goal-value">{{ memorize.today().learned }}<small>/{{ memorize.goal() }}</small></span>
-      </div>
+      @if (memorize.goalUnit() === 'verses' || !memorize.plan()) {
+        <div class="goal-ring" [style.--goal]="goalPercent()" [class.reached]="goalReached()"
+             role="img" [attr.aria-label]="memorize.today().learned + ' sur ' + memorize.goal() + ' nouveaux versets aujourd\'hui'">
+          <span class="goal-value">{{ memorize.today().learned }}<small>/{{ memorize.goal() }}</small></span>
+        </div>
+      } @else {
+        @let plan = memorize.plan()!;
+        <div class="goal-ring" [style.--goal]="plan.percent" [class.reached]="plan.done"
+             role="img" [attr.aria-label]="plan.memorized + ' versets sur ' + plan.total + ' dans l\'objectif'">
+          <span class="goal-value">{{ plan.percent }}<small>%</small></span>
+        </div>
+      }
       <div class="goal-text">
-        <h2>Aujourd'hui</h2>
-        <p>
-          @if (goalReached()) {
-            Objectif atteint, bravo !
-          } @else {
-            {{ memorize.goal() - memorize.today().learned }} nouveau{{ memorize.goal() - memorize.today().learned > 1 ? 'x' : '' }} verset{{ memorize.goal() - memorize.today().learned > 1 ? 's' : '' }} pour atteindre l'objectif.
+        @switch (memorize.goalUnit()) {
+          @case ('verses') {
+            <h2>Aujourd'hui</h2>
+            <p>
+              @if (goalReached()) {
+                Objectif atteint, bravo !
+              } @else {
+                {{ memorize.goal() - memorize.today().learned }} nouveau{{ memorize.goal() - memorize.today().learned > 1 ? 'x' : '' }} verset{{ memorize.goal() - memorize.today().learned > 1 ? 's' : '' }} pour atteindre l'objectif.
+              }
+            </p>
           }
+          @default {
+            <h2>{{ memorize.goalUnit() === 'pages' ? 'Objectif du jour' : 'Objectif en cours' }}</h2>
+            @if (memorize.plan(); as plan) {
+              <p>
+                <strong>{{ planTitle() }}</strong> :
+                @if (plan.done) {
+                  terminé, bravo !
+                } @else {
+                  {{ plan.memorized }} / {{ plan.total }} versets mémorisés.
+                }
+              </p>
+            } @else {
+              <p>Tout est mémorisé à partir de la sourate choisie.</p>
+            }
+          }
+        }
+        <p class="goal-today">
+          Aujourd'hui : {{ memorize.today().learned }} verset{{ memorize.today().learned > 1 ? 's' : '' }} appris
+          @if (memorize.pagesLearnedToday() > 0) { (≈ {{ pagesToday() }} page{{ pagesTodayPlural() ? 's' : '' }}) }
         </p>
         <div class="goal-edit">
-          <span>Objectif</span>
+          <div class="segmented unit-switch" role="group" aria-label="Unité de l'objectif">
+            @for (u of units; track u.id) {
+              <button type="button" [class.active]="memorize.goalUnit() === u.id" [attr.aria-pressed]="memorize.goalUnit() === u.id"
+                      (click)="memorize.setGoalUnit(u.id)">{{ u.label }}</button>
+            }
+          </div>
           <div class="stepper">
-            <button type="button" class="icon-button" (click)="changeGoal(-1)" [disabled]="memorize.goal() <= 1" aria-label="Réduire l'objectif">
+            <button type="button" class="icon-button" (click)="changeGoal(-1)" [disabled]="memorize.goal() <= limits().min" aria-label="Réduire l'objectif">
               <i class="pi pi-minus" aria-hidden="true"></i>
             </button>
             <span class="stepper-value">{{ memorize.goal() }}</span>
-            <button type="button" class="icon-button" (click)="changeGoal(1)" [disabled]="memorize.goal() >= 50" aria-label="Augmenter l'objectif">
+            <button type="button" class="icon-button" (click)="changeGoal(1)" [disabled]="memorize.goal() >= limits().max" aria-label="Augmenter l'objectif">
               <i class="pi pi-plus" aria-hidden="true"></i>
             </button>
           </div>
-          <span>versets / jour</span>
+          <span>{{ goalUnitLabel() }}</span>
         </div>
       </div>
     </div>
@@ -73,19 +112,24 @@
     </div>
   </section>
 
-  <!-- Next verses to learn -->
+  <!-- What to learn next -->
   <section class="card learn">
     <header class="learn-head">
       <div>
         <h2>À apprendre</h2>
-        @if (currentSurahInfo(); as info) {
-          <p class="learn-sub">{{ info.memorized }} / {{ info.surah.numberOfAyahs }} versets de {{ info.surah.englishName }} mémorisés</p>
-          <div class="progress learn-progress"><span [style.width.%]="info.percent"></span></div>
+        @if (memorize.goalUnit() === 'verses') {
+          @if (currentSurahInfo(); as info) {
+            <p class="learn-sub">{{ info.memorized }} / {{ info.surah.numberOfAyahs }} versets de {{ info.surah.englishName }} mémorisés</p>
+            <div class="progress learn-progress"><span [style.width.%]="info.percent"></span></div>
+          }
+        } @else if (memorize.plan(); as plan) {
+          <p class="learn-sub">{{ planTitle() }} · dans l'ordre du Mushaf</p>
+          <div class="progress learn-progress"><span [style.width.%]="plan.percent" [class.full]="plan.done"></span></div>
         }
       </div>
       <label class="learn-surah">
-        Sourate
-        <select class="input input-sm" (change)="onFocusSurah($event)" aria-label="Sourate à apprendre">
+        {{ memorize.goalUnit() === 'verses' ? 'Sourate' : 'À partir de' }}
+        <select class="input input-sm" (change)="onFocusSurah($event)" aria-label="Sourate de départ">
           @for (s of catalog.surahs(); track s.number) {
             <option [value]="s.number" [selected]="s.number === memorize.currentSurah()">{{ s.number }}. {{ s.englishName }}</option>
           }
@@ -93,32 +137,93 @@
       </label>
     </header>
 
-    @if (nextRows().length) {
-      <ul class="learn-list">
-        @for (row of nextRows(); track row.ayahId) {
-          <li class="learn-row">
-            <span class="chip">{{ row.surahId }}:{{ row.numberInSurah }}</span>
-            @if (texts().get(row.ayahId); as ayah) {
-              <p class="learn-arabic" lang="ar" dir="rtl">{{ displayText(ayah) }}</p>
-            } @else {
-              <p class="learn-arabic placeholder" aria-hidden="true"></p>
-            }
-            <button type="button" class="btn btn-ghost btn-sm" (click)="markLearned(row)" title="Marquer comme mémorisé">
-              <i class="pi pi-check" aria-hidden="true"></i> Je le connais
+    @if (memorize.goalUnit() === 'verses') {
+      @if (nextRows().length) {
+        <ul class="learn-list">
+          @for (row of nextRows(); track row.ayahId) {
+            <li class="learn-row">
+              <span class="chip">{{ row.surahId }}:{{ row.numberInSurah }}</span>
+              @if (texts().get(row.ayahId); as ayah) {
+                <p class="learn-arabic" lang="ar" dir="rtl">{{ displayText(ayah) }}</p>
+              } @else {
+                <p class="learn-arabic placeholder" aria-hidden="true"></p>
+              }
+              <button type="button" class="btn btn-ghost btn-sm" (click)="markLearned(row)" title="Marquer comme mémorisé">
+                <i class="pi pi-check" aria-hidden="true"></i> Je le connais
+              </button>
+            </li>
+          }
+        </ul>
+        <div class="learn-actions">
+          <button type="button" class="btn btn-primary" (click)="learnInReader()">
+            <i class="pi pi-eye-slash" aria-hidden="true"></i> Apprendre dans le lecteur
+          </button>
+          @if (nextRows().length > 1) {
+            <button type="button" class="btn btn-secondary" (click)="markAllLearned()">Tout marquer appris</button>
+          }
+        </div>
+      } @else {
+        <p class="learn-done"><i class="pi pi-check-circle" aria-hidden="true"></i> Cette sourate est entièrement mémorisée. Choisissez-en une autre.</p>
+      }
+    } @else if (memorize.plan(); as plan) {
+      @if (plan.pages.length <= 6) {
+        <ul class="page-list">
+          @for (p of plan.pages; track p.page) {
+            <li class="page-row" [class.done]="p.memorized === p.total">
+              <span class="page-num">p. {{ p.page }}</span>
+              <span class="page-info">
+                <strong>{{ pageLabel(p) }}</strong>
+                <span class="page-bar">
+                  <span class="progress"><span [style.width.%]="p.percent" [class.full]="p.memorized === p.total"></span></span>
+                  <span class="page-count">{{ p.memorized }} / {{ p.total }}</span>
+                </span>
+              </span>
+              <span class="page-actions">
+                @if (p.memorized < p.total) {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="openPage(p.page)">
+                    <i class="pi pi-eye-slash" aria-hidden="true"></i> Apprendre
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="markPage(p)" title="Marquer toute la page comme mémorisée">
+                    <i class="pi pi-check" aria-hidden="true"></i> Page apprise
+                  </button>
+                } @else {
+                  <span class="page-done"><i class="pi pi-check-circle" aria-hidden="true"></i> Mémorisée</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="page-grid" role="list" aria-label="Pages de l'objectif">
+          @for (p of plan.pages; track p.page) {
+            <button type="button" role="listitem" class="page-tile" [class.done]="p.memorized === p.total"
+                    [class.next]="plan.next?.page === p.page" [style.--fill]="p.percent + '%'"
+                    (click)="openPage(p.page)" [title]="'Page ' + p.page + ' · ' + pageLabel(p) + ' · ' + p.memorized + '/' + p.total">
+              {{ p.page }}
             </button>
-          </li>
-        }
-      </ul>
+          }
+        </div>
+      }
+
       <div class="learn-actions">
-        <button type="button" class="btn btn-primary" (click)="learnInReader()">
-          <i class="pi pi-eye-slash" aria-hidden="true"></i> Apprendre dans le lecteur
-        </button>
-        @if (nextRows().length > 1) {
-          <button type="button" class="btn btn-secondary" (click)="markAllLearned()">Tout marquer appris</button>
+        @if (plan.next; as next) {
+          <button type="button" class="btn btn-primary" (click)="openPage(next.page)">
+            <i class="pi pi-eye-slash" aria-hidden="true"></i> Continuer : page {{ next.page }}
+          </button>
+          @if (plan.pages.length > 6) {
+            <button type="button" class="btn btn-secondary" (click)="markPage(next)">
+              <i class="pi pi-check" aria-hidden="true"></i> Page {{ next.page }} apprise
+            </button>
+          }
+        } @else if (memorize.goalUnit() === 'pages') {
+          <p class="learn-done"><i class="pi pi-check-circle" aria-hidden="true"></i> Objectif du jour atteint.</p>
+          <button type="button" class="btn btn-secondary" (click)="memorize.addNextPage()">
+            <i class="pi pi-plus" aria-hidden="true"></i> Ajouter la page suivante
+          </button>
         }
       </div>
     } @else {
-      <p class="learn-done"><i class="pi pi-check-circle" aria-hidden="true"></i> Cette sourate est entièrement mémorisée. Choisissez-en une autre.</p>
+      <p class="learn-done"><i class="pi pi-check-circle" aria-hidden="true"></i> Tout est mémorisé à partir de cette sourate. Choisissez un autre point de départ.</p>
     }
   </section>
 

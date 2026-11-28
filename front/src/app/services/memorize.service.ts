@@ -1,8 +1,10 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { StorageService } from './storage.service';
 import { SurahCatalogService } from './surah-catalog.service';
 import { UserProgress } from '../models';
+import { JUZ_START_IDS, TOTAL_AYAHS, juzRange } from '../shared/juz';
+import { TOTAL_PAGES, pageOf, pageRange } from '../shared/pages';
 
 export type ReviewRating = 'hard' | 'good' | 'easy';
 
@@ -13,9 +15,38 @@ export interface DayLog {
 }
 
 const LOG_KEY = 'iqrah_memo_log';
-const GOAL_KEY = 'iqrah_memo_goal';
+const GOAL_KEY = 'iqrah_memo_goal';            // older setting: verses per day
+const GOAL_V2_KEY = 'iqrah_memo_goal_v2';
+const PLAN_KEY = 'iqrah_memo_plan';
+
+/** What the learning goal counts: verses per day, pages per day, or whole juz */
+export type GoalUnit = 'verses' | 'pages' | 'juz';
+
+export const GOAL_LIMITS: Record<GoalUnit, { min: number; max: number }> = {
+  verses: { min: 1, max: 50 },
+  pages: { min: 1, max: 20 },
+  juz: { min: 1, max: 3 }
+};
+
+/** One page of the current learning block */
+export interface PlanPage {
+  page: number;
+  from: number;
+  to: number;
+  total: number;
+  memorized: number;
+  percent: number;
+}
+
+/** Pages chosen for the current goal (kept for the day, or for the juz) */
+interface StoredPlan {
+  key: string;
+  pages: number[];
+}
 const FOCUS_KEY = 'iqrah_memo_focus';
 const DEFAULT_EASE = 2.5;
+/** Verses reviewed less than this many days apart still count as fragile */
+const FRAGILE_INTERVAL = 21;
 const MIN_EASE = 1.3;
 
 /** Local calendar day, e.g. 2026-11-28 */
@@ -40,16 +71,26 @@ export class MemorizeService {
   readonly memorizedIds = computed(() => new Set(this.progress().filter(p => p.memorized).map(p => p.ayahId)));
 
   /** Memorized verses whose review date has come, oldest due first */
+  /**
+   * Verses to review one by one: due and still fragile (learned recently, short interval,
+   * or rated "Difficile"). Solid verses are kept alive by the page rotation (RevisionService),
+   * so a whole memorized Quran does not flood this list.
+   */
   readonly due = computed(() => {
     const now = Date.now();
     return this.progress()
-      .filter(p => p.memorized && this.storage.dueDate(p).getTime() <= now)
+      .filter(p => p.memorized && this.storage.dueDate(p).getTime() <= now
+        && ((p.intervalDays ?? 0) < FRAGILE_INTERVAL || (p.lapses ?? 0) > 0))
       .sort((a, b) => this.storage.dueDate(a).getTime() - this.storage.dueDate(b).getTime() || a.ayahId - b.ayahId);
   });
 
   // ─── Daily goal, log and streak ────────────────────────────────────────────
 
-  readonly goal = signal<number>(this.loadNumber(GOAL_KEY, 5));
+  /** Goal unit and the amount set for each unit */
+  readonly goalUnit = signal<GoalUnit>('pages');
+  private readonly goalAmounts = signal<Record<GoalUnit, number>>({ verses: 5, pages: 1, juz: 1 });
+  /** Amount for the current unit (verses or pages per day, or number of juz) */
+  readonly goal = computed(() => this.goalAmounts()[this.goalUnit()]);
   readonly log = signal<Record<string, DayLog>>(this.loadLog());
 
   readonly today = computed<DayLog>(() => this.log()[dayKey()] ?? { learned: 0, reviewed: 0 });
@@ -166,9 +207,152 @@ export class MemorizeService {
   );
 
   setGoal(goal: number): void {
-    const value = Math.max(1, Math.min(50, Math.round(goal)));
-    this.goal.set(value);
-    localStorage.setItem(GOAL_KEY, String(value));
+    const unit = this.goalUnit();
+    const { min, max } = GOAL_LIMITS[unit];
+    this.goalAmounts.update(a => ({ ...a, [unit]: Math.max(min, Math.min(max, Math.round(goal))) }));
+    this.saveGoal();
+  }
+
+  setGoalUnit(unit: GoalUnit): void {
+    this.goalUnit.set(unit);
+    this.saveGoal();
+  }
+
+  /** Verses per day the goal stands for (null for a juz goal, which has no daily pace) */
+  readonly versesPerDay = computed(() => {
+    switch (this.goalUnit()) {
+      case 'verses': return this.goal();
+      case 'pages': return this.goal() * TOTAL_AYAHS / TOTAL_PAGES;
+      case 'juz': return null;
+    }
+  });
+
+  private saveGoal(): void {
+    localStorage.setItem(GOAL_V2_KEY, JSON.stringify({ unit: this.goalUnit(), amounts: this.goalAmounts() }));
+  }
+
+  private loadGoal(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem(GOAL_V2_KEY) || 'null');
+      if (saved?.unit && saved?.amounts) {
+        this.goalUnit.set(saved.unit);
+        this.goalAmounts.set({ verses: 5, pages: 1, juz: 1, ...saved.amounts });
+        return;
+      }
+    } catch { /* fall through to the older setting */ }
+    // Older versions only had "verses per day": keep that choice
+    const old = parseInt(localStorage.getItem(GOAL_KEY) ?? '', 10);
+    if (isFinite(old)) {
+      this.goalUnit.set('verses');
+      this.goalAmounts.update(a => ({ ...a, verses: old }));
+    }
+  }
+
+  // ─── Learning by pages or juz ──────────────────────────────────────────────
+
+  private readonly storedPlan = signal<StoredPlan | null>(this.loadPlan());
+
+  /** First page, at or after the starting surah, that still has verses to learn */
+  private firstIncompletePage(fromPage: number): number | null {
+    const known = this.memorizedIds();
+    for (let page = fromPage; page <= TOTAL_PAGES; page++) {
+      const { from, to } = pageRange(page);
+      for (let id = from; id <= to; id++) if (!known.has(id)) return page;
+    }
+    return null;
+  }
+
+  /** Page where learning starts: first page of the chosen surah */
+  readonly startPage = computed(() => {
+    const first = this.catalog.firstAyahId(this.currentSurah());
+    return first ? pageOf(first) : 1;
+  });
+
+  /**
+   * What the plan should be right now. Pages: the goal's number of pages from the first
+   * one not yet learned, chosen once per day. Juz: every page of the juz being learned.
+   */
+  private planFor(unit: GoalUnit, amount: number): StoredPlan | null {
+    const start = this.firstIncompletePage(this.startPage());
+    if (start === null) return null;
+    if (unit === 'pages') {
+      const pages = [];
+      for (let p = start; p < start + amount && p <= TOTAL_PAGES; p++) pages.push(p);
+      // focusSurah is 0 while the start follows the last verse learned: learning today must not move the plan
+      return { key: `pages:${amount}:${this.focusSurah()}:${dayKey()}`, pages };
+    }
+    // Juz: the juz that holds the first page to learn, and the following ones if the goal is more than one
+    const firstAyah = pageRange(start).from;
+    let juz = JUZ_START_IDS.findIndex((id, i) => firstAyah >= id && (i === 29 || firstAyah < JUZ_START_IDS[i + 1])) + 1;
+    const lastJuz = Math.min(30, juz + amount - 1);
+    const pages = [];
+    for (let p = pageOf(juzRange(juz).from); p <= pageOf(juzRange(lastJuz).to); p++) pages.push(p);
+    return { key: `juz:${juz}-${lastJuz}`, pages };
+  }
+
+  /** The current block of pages and how much of each is memorized */
+  readonly plan = computed(() => {
+    const unit = this.goalUnit();
+    if (unit === 'verses') return null;
+    const stored = this.storedPlan();
+    if (!stored || !stored.pages.length) return null;
+    const known = this.memorizedIds();
+    const pages: PlanPage[] = stored.pages.map(page => {
+      const { from, to } = pageRange(page);
+      let memorized = 0;
+      for (let id = from; id <= to; id++) if (known.has(id)) memorized++;
+      const total = to - from + 1;
+      return { page, from, to, total, memorized, percent: Math.round((memorized / total) * 100) };
+    });
+    const total = pages.reduce((s, p) => s + p.total, 0);
+    const memorized = pages.reduce((s, p) => s + p.memorized, 0);
+    const juzLabel = unit === 'juz' ? stored.key.replace('juz:', '').split('-') : null;
+    return {
+      unit,
+      pages,
+      total,
+      memorized,
+      percent: total ? Math.round((memorized / total) * 100) : 0,
+      done: memorized === total,
+      next: pages.find(p => p.memorized < p.total) ?? null,
+      juz: juzLabel ? { from: +juzLabel[0], to: +juzLabel[1] } : null
+    };
+  });
+
+  /** Adds the next page to learn to today's plan (when the goal is reached early) */
+  addNextPage(): void {
+    const stored = this.storedPlan();
+    if (!stored) return;
+    const last = stored.pages[stored.pages.length - 1] ?? this.startPage() - 1;
+    const next = this.firstIncompletePage(last + 1);
+    if (next === null) return;
+    this.savePlan({ ...stored, pages: [...stored.pages, next] });
+  }
+
+  /** Pages learned today, counted by fractions of pages (verses learned today / verses on their page) */
+  readonly pagesLearnedToday = computed(() => {
+    const today = dayKey();
+    let pages = 0;
+    for (const p of this.progress()) {
+      if (!p.memorized || !p.memorizedAt || dayKey(new Date(p.memorizedAt)) !== today) continue;
+      const { from, to } = pageRange(pageOf(p.ayahId));
+      pages += 1 / (to - from + 1);
+    }
+    return pages;
+  });
+
+  private savePlan(plan: StoredPlan | null): void {
+    this.storedPlan.set(plan);
+    if (plan) localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
+    else localStorage.removeItem(PLAN_KEY);
+  }
+
+  private loadPlan(): StoredPlan | null {
+    try {
+      return JSON.parse(localStorage.getItem(PLAN_KEY) || 'null');
+    } catch {
+      return null;
+    }
   }
 
   // ─── Surah being learned and what comes next ───────────────────────────────
@@ -226,6 +410,28 @@ export class MemorizeService {
       .sort((a, b) => a.surahId - b.surahId);
   });
 
+  constructor() {
+    this.loadGoal();
+    effect(() => {
+      const unit = this.goalUnit();
+      const amount = this.goal();
+      this.catalog.surahs();                     // the starting page needs the surah catalog
+      if (unit === 'verses' || !this.catalog.firstAyahId(this.currentSurah())) return;
+      const stored = this.storedPlan();
+      const wanted = this.planFor(unit, amount);
+      if (!wanted) {
+        // Nothing left to learn from the starting point
+        if (stored) this.savePlan(null);
+        return;
+      }
+      const sameDayPages = unit === 'pages' && stored?.key === `pages:${amount}:${this.focusSurah()}:${dayKey()}`;
+      const sameJuz = unit === 'juz' && stored?.key === wanted?.key;
+      if (sameDayPages || sameJuz) return;
+      // A juz plan that is complete is replaced by the next juz; a pages plan only changes with the day or the goal
+      this.savePlan(wanted);
+    });
+  }
+
   // ─── Marking ───────────────────────────────────────────────────────────────
 
   isMemorized(ayahId: number): boolean {
@@ -253,6 +459,28 @@ export class MemorizeService {
       };
     }));
     this.addToLog({ learned: fresh.length });
+    return fresh.length;
+  }
+
+  /**
+   * Verses already known before using the app (e.g. the whole Quran): memorized and considered
+   * solid (one month interval), without counting as learned today.
+   */
+  importMemorized(items: { ayahId: number; surahId: number }[]): number {
+    const known = this.memorizedIds();
+    const fresh = items.filter(i => !known.has(i.ayahId));
+    if (!fresh.length) return 0;
+    const next = new Date();
+    next.setDate(next.getDate() + 30);
+    this.storage.updateMany(fresh.map(i => ({
+      ayahId: i.ayahId,
+      surahId: i.surahId,
+      memorized: true,
+      reviewCount: 1,
+      ease: DEFAULT_EASE,
+      intervalDays: 30,
+      nextReviewDate: next.toISOString()
+    })));
     return fresh.length;
   }
 
@@ -303,6 +531,32 @@ export class MemorizeService {
       lapses: (p.lapses ?? 0) + (rating === 'hard' ? 1 : 0)
     });
     this.addToLog({ reviewed: 1 });
+  }
+
+  /** Same rating for many verses at once (a whole page revised), saved in one write */
+  reviewMany(ayahIds: number[], rating: ReviewRating): void {
+    const updates = [];
+    for (const ayahId of ayahIds) {
+      const p = this.storage.getAyahProgress(ayahId);
+      if (!p?.memorized) continue;
+      const ease = p.ease ?? DEFAULT_EASE;
+      const days = this.nextInterval(p, rating);
+      const next = new Date();
+      next.setDate(next.getDate() + days);
+      next.setHours(4, 0, 0, 0);
+      updates.push({
+        ayahId,
+        reviewCount: (p.reviewCount ?? 0) + 1,
+        ease: rating === 'hard' ? Math.max(MIN_EASE, ease - 0.2) : rating === 'easy' ? ease + 0.15 : ease,
+        intervalDays: days,
+        nextReviewDate: next.toISOString(),
+        difficulty: (rating === 'hard' ? 'HARD' : rating === 'easy' ? 'EASY' : 'MEDIUM') as 'HARD' | 'EASY' | 'MEDIUM',
+        lapses: (p.lapses ?? 0) + (rating === 'hard' ? 1 : 0)
+      });
+    }
+    if (!updates.length) return;
+    this.storage.updateMany(updates);
+    this.addToLog({ reviewed: updates.length });
   }
 
   intervalLabel(days: number): string {

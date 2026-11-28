@@ -5,7 +5,10 @@
     <p class="page-subtitle">Lisez, comprenez et mémorisez le Coran, à votre rythme.</p>
   </header>
 
-  <!-- Two main actions -->
+  <!-- What to do today -->
+  <app-today-program [compact]="true" />
+
+  <!-- Continue reading -->
   <div class="actions">
     <a class="card card-link action action-primary"
        [routerLink]="['/surah', resume().surahId]"
@@ -29,27 +32,6 @@
       </span>
     </a>
 
-    <a class="card card-link action" routerLink="/memorize">
-      <div class="action-top">
-        <span class="action-label">
-          <i class="pi pi-refresh" aria-hidden="true"></i>
-          Révision du jour
-        </span>
-      </div>
-      @if (dueCount() > 0) {
-        <div class="action-title">{{ dueCount() }} verset{{ dueCount() > 1 ? 's' : '' }} à réviser</div>
-        <div class="action-meta">Révisez-les pour bien les retenir.</div>
-        <span class="btn btn-secondary action-btn">Réviser <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
-      } @else if (memorizedCount() > 0) {
-        <div class="action-title">Tout est à jour</div>
-        <div class="action-meta">Aucune révision prévue aujourd'hui.</div>
-        <span class="btn btn-secondary action-btn">Voir mes versets <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
-      } @else {
-        <div class="action-title">Rien à réviser pour l'instant</div>
-        <div class="action-meta">Marquez des versets comme mémorisés pendant la lecture.</div>
-        <span class="btn btn-secondary action-btn">Comment ça marche <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
-      }
-    </a>
   </div>
 
   <!-- Progress summary, only once there is something to show -->

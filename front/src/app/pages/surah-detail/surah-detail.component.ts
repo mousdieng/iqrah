@@ -2,6 +2,9 @@ import { Component, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, HostBinding
 import { MemorizeService } from '../../services/memorize.service';
 import { SurahCatalogService } from '../../services/surah-catalog.service';
 import { ayahWords, firstLetterHint, isMark } from '../../shared/quran-text';
+import { RevisionService } from '../../services/revision.service';
+import { ReviewRating } from '../../services/memorize.service';
+import { pageRange } from '../../shared/pages';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -75,6 +78,11 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
   /** Words revealed so far per ayah (Infinity = whole ayah) */
   private revealedWords = new Map<number, number>();
   private wordsCache = new Map<number, { text: string; words: string[] }>();
+
+  // Page revision (from the daily program): recite the page from memory, then rate it
+  readonly revision = inject(RevisionService);
+  reviseMode = false;
+  revisionFinished: { pages: number; results: Record<ReviewRating, number> } | null = null;
 
   // Marking many verses at once
   bulkOpen = false;
@@ -178,6 +186,8 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
         const memo = this.loadMemoSettings();
         this.memoStyle = memo.style;
         this.memoMode = queryParams['memo'] === '1' ? true : memo.on;
+        this.reviseMode = queryParams['revise'] === '1' && !!this.revision.session();
+        if (this.reviseMode) this.memoMode = true;
         const urlMode = queryParams['mode'];
         const storedMode = localStorage.getItem(VIEW_MODE_KEY);
         this.viewMode = this.isViewMode(urlMode) ? urlMode
@@ -198,7 +208,9 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
       const newId = +params['id'];
       if (newId !== this.surahId) {
         this.surahId = newId;
-        this.savedPageFromUrl = null;
+        // A link to another surah can name the page to open (e.g. the next page of a revision)
+        const page = +(this.route.snapshot.queryParamMap.get('page') ?? '');
+        this.savedPageFromUrl = page || null;
         this.loadSurah();
       }
     });
@@ -207,6 +219,11 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
     this.repeatService.pageNavigation$.pipe(takeUntil(this.destroy$)).subscribe(direction => {
       if (direction === 'next') this.goToNextPage();
       if (direction === 'prev') this.goToPreviousPage();
+    });
+
+    this.repeatService.repeatState$.pipe(takeUntil(this.destroy$)).subscribe(s => {
+      this.sessionListening = s.isActive && !s.paused;
+      this.cdr.markForCheck();
     });
 
     // Subscribe to player state to track currently playing ayah
@@ -652,6 +669,51 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
     localStorage.setItem(MEMO_READER_KEY, JSON.stringify({ on: this.memoMode, style: this.memoStyle }));
   }
 
+  // ─── Page revision ─────────────────────────────────────────────────────────
+
+  /** Page the revision session expects now (null when no session runs) */
+  get revisionPage(): number | null {
+    const s = this.revision.session();
+    return this.reviseMode && s && s.index < s.pages.length ? s.pages[s.index] : null;
+  }
+
+  get revisionKindLabel(): string {
+    return this.revision.session()?.kind === 'recent' ? 'Révision récente' : 'Révision ancienne';
+  }
+
+  /** Rates the page just recited and opens the next one */
+  rateRevisionPage(rating: ReviewRating): void {
+    const session = this.revision.session();
+    const next = this.revision.rateCurrentPage(rating);
+    if (next !== null) {
+      this.openRevisionPage(next);
+      return;
+    }
+    const done = this.revision.session();
+    this.revisionFinished = { pages: done?.pages.length ?? session?.pages.length ?? 0, results: done?.results ?? { hard: 0, good: 0, easy: 0 } };
+    this.revision.endSession();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Opens a page of the revision: same surah, just change the page; else go to the surah of that page */
+  openRevisionPage(page: number): void {
+    this.hideAll();
+    const first = this.catalog.locate(pageRange(page).from);
+    if (!first) return;
+    if (first.surah.number === this.surahId) {
+      this.currentPage = page;
+      this.loadPage(page);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      this.router.navigate(['/surah', first.surah.number], { queryParams: { page, revise: 1, memo: 1, mode: 'mushaf' } });
+    }
+  }
+
+  leaveRevision(): void {
+    this.revision.endSession();
+    this.router.navigate(['/memorize']);
+  }
+
   // ─── Mark many verses ──────────────────────────────────────────────────────
 
   openBulk(): void {
@@ -754,7 +816,9 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
   /** Keeps the verse being recited visible above the player bar */
   private scrollToPlayingAyah(id: number): void {
     requestAnimationFrame(() => {
-      const el = document.querySelector(`[data-ayah-id="${id}"]`) as HTMLElement | null;
+      const found = document.querySelector(`[data-ayah-id="${id}"]`) as HTMLElement | null;
+      // Study cards can be taller than the screen: keep the Arabic verse itself in view
+      const el = (found?.querySelector('.study-arabic') as HTMLElement | null) ?? found;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const playerHeight = (document.querySelector('app-audio-player .player') as HTMLElement | null)?.offsetHeight ?? 0;
@@ -766,7 +830,17 @@ export class SurahDetailComponent implements OnInit, OnDestroy {
   }
 
   isAyahPlaying(ayahId: number): boolean {
-    return this.currentlyPlayingAyahId === ayahId && (this.playerState?.isPlaying ?? false);
+    return this.currentlyPlayingAyahId === ayahId && (this.sessionListening || (this.playerState?.isPlaying ?? false));
+  }
+
+  /** A listening session runs and is not paused (stays true in the short gap between two verses) */
+  private sessionListening = false;
+
+  /** Audio is playing a verse printed on this page: the other verses fade */
+  get isListeningOnPage(): boolean {
+    const id = this.currentlyPlayingAyahId;
+    const listening = this.sessionListening || !!this.playerState?.isPlaying;
+    return !!id && listening && this.pageAyahs.some(a => a.id === id);
   }
 
   isCurrentAyah(ayahId: number): boolean {
